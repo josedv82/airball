@@ -33,6 +33,7 @@
 #'
 #' @export
 #' @examples
+#' \dontrun{
 #' datos <- nba_travel(start_season = 2015, end_season = 2018)
 #' nba_travel_plot(data = datos,
 #'                 season = 2017,
@@ -42,6 +43,7 @@
 #'                 land_color = "gray",
 #'                 caption_color = "lightblue",
 #'                 ncolumns = 1)
+#' }
 #'
 
 
@@ -82,7 +84,7 @@ nba_travel_plot <- function(
   #conditioning return
   
   #if users do not select a team return all 30 teams
-  if(missing(team))
+  if(is.null(team))
     return(
 
       #requires removing no travel games for plotting
