@@ -1,0 +1,124 @@
+#' NBA venue reference table
+#'
+#' Versioned reference data for venue-to-venue travel (approved default,
+#' 2026-12-11). Coordinates are arena locations, not city centroids.
+#' Arena naming rights change; the name/city reported by the schedule
+#' source is preserved on each game row and this table is used for
+#' coordinates and the IANA time zone only.
+#'
+#' @return A data frame, one row per team, with attribute
+#'   `venue_table_version`.
+#' @export
+nba_venues <- function() {
+  venues <- data.frame(
+    team_tricode = c("ATL","BOS","BKN","CHA","CHI","CLE","DAL","DEN","DET",
+                     "GSW","HOU","IND","LAC","LAL","MEM","MIA","MIL","MIN",
+                     "NOP","NYK","OKC","ORL","PHI","PHX","POR","SAC","SAS",
+                     "TOR","UTA","WAS"),
+    team_name = c("Atlanta Hawks","Boston Celtics","Brooklyn Nets",
+                  "Charlotte Hornets","Chicago Bulls","Cleveland Cavaliers",
+                  "Dallas Mavericks","Denver Nuggets","Detroit Pistons",
+                  "Golden State Warriors","Houston Rockets","Indiana Pacers",
+                  "LA Clippers","Los Angeles Lakers","Memphis Grizzlies",
+                  "Miami Heat","Milwaukee Bucks","Minnesota Timberwolves",
+                  "New Orleans Pelicans","New York Knicks",
+                  "Oklahoma City Thunder","Orlando Magic",
+                  "Philadelphia 76ers","Phoenix Suns","Portland Trail Blazers",
+                  "Sacramento Kings","San Antonio Spurs","Toronto Raptors",
+                  "Utah Jazz","Washington Wizards"),
+    venue_name = c("State Farm Arena","TD Garden","Barclays Center",
+                   "Spectrum Center","United Center","Rocket Arena",
+                   "American Airlines Center","Ball Arena",
+                   "Little Caesars Arena","Chase Center","Toyota Center",
+                   "Gainbridge Fieldhouse","Intuit Dome","Crypto.com Arena",
+                   "FedExForum","Kaseya Center","Fiserv Forum","Target Center",
+                   "Smoothie King Center","Madison Square Garden",
+                   "Paycom Center","Kia Center","Wells Fargo Center",
+                   "PHX Arena","Moda Center","Golden 1 Center",
+                   "Frost Bank Center","Scotiabank Arena","Delta Center",
+                   "Capital One Arena"),
+    venue_city = c("Atlanta","Boston","Brooklyn","Charlotte","Chicago",
+                   "Cleveland","Dallas","Denver","Detroit","San Francisco",
+                   "Houston","Indianapolis","Inglewood","Los Angeles",
+                   "Memphis","Miami","Milwaukee","Minneapolis","New Orleans",
+                   "New York","Oklahoma City","Orlando","Philadelphia",
+                   "Phoenix","Portland","Sacramento","San Antonio","Toronto",
+                   "Salt Lake City","Washington"),
+    latitude = c(33.7573,42.3662,40.6826,35.2251,41.8807,41.4965,32.7905,
+                 39.7487,42.3411,37.7680,29.7508,39.7640,33.9450,34.0430,
+                 35.1382,25.7814,43.0451,44.9795,29.9490,40.7505,35.4634,
+                 28.5392,39.9012,33.4457,45.5316,38.5802,29.4270,43.6435,
+                 40.7683,38.8981),
+    longitude = c(-84.3963,-71.0621,-73.9754,-80.8392,-87.6742,-81.6882,
+                  -96.8103,-105.0077,-83.0553,-122.3877,-95.3621,-86.1555,
+                  -118.3430,-118.2673,-90.0505,-80.1870,-87.9172,-93.2760,
+                  -90.0821,-73.9934,-97.5151,-81.3839,-75.1720,-112.0712,
+                  -122.6668,-121.4997,-98.4375,-79.3791,-111.9011,-77.0209),
+    venue_tz = c("America/New_York","America/New_York","America/New_York",
+                 "America/New_York","America/Chicago","America/New_York",
+                 "America/Chicago","America/Denver","America/New_York",
+                 "America/Los_Angeles","America/Chicago",
+                 "America/Indiana/Indianapolis","America/Los_Angeles",
+                 "America/Los_Angeles","America/Chicago","America/New_York",
+                 "America/Chicago","America/Chicago","America/Chicago",
+                 "America/New_York","America/Chicago","America/New_York",
+                 "America/New_York","America/Phoenix","America/Los_Angeles",
+                 "America/Los_Angeles","America/Chicago","America/Toronto",
+                 "America/Denver","America/New_York"),
+    stringsAsFactors = FALSE
+  )
+  attr(venues, "venue_table_version") <- "2026.1-provisional"
+  venues
+}
+
+#' UTC offset of an IANA time zone at a given instant (DST-aware)
+#'
+#' Replaces the legacy standard-time-only offset table. The offset is
+#' evaluated at the actual tip-off instant, so daylight-saving
+#' transitions are honoured (e.g. America/Denver is -7 in January and
+#' -6 in July; America/Phoenix is -7 year-round).
+#'
+#' @param tz IANA time zone name(s).
+#' @param instant POSIXct instant(s), interpreted in UTC.
+#' @return Numeric offset in hours east of UTC.
+#' @export
+utc_offset_hours <- function(tz, instant) {
+  if (length(tz) != length(instant)) {
+    if (length(tz) == 1L) tz <- rep(tz, length(instant))
+    else if (length(instant) == 1L) instant <- rep(instant, length(tz))
+    else stop("`tz` and `instant` have incompatible lengths.", call. = FALSE)
+  }
+  vapply(seq_along(tz), function(i) {
+    if (is.na(tz[i]) || is.na(instant[i])) return(NA_real_)
+    if (!tz[i] %in% OlsonNames()) {
+      stop("Unknown IANA time zone: ", tz[i], call. = FALSE)
+    }
+    lt <- as.POSIXlt(instant[i], tz = tz[i])
+    # POSIXlt$gmtoff is seconds east of UTC where available.
+    off <- lt$gmtoff
+    if (is.null(off) || is.na(off)) {
+      z <- format(instant[i], tz = tz[i], format = "%z")
+      sign <- if (substr(z, 1, 1) == "-") -1 else 1
+      off <- sign * (as.integer(substr(z, 2, 3)) * 3600 +
+                     as.integer(substr(z, 4, 5)) * 60)
+    }
+    off / 3600
+  }, numeric(1))
+}
+
+#' Signed time-zone shift between two venues at their tip-off instants
+#'
+#' Positive = clocks move forward (eastward), negative = westward.
+#' @export
+tz_shift_hours <- function(prev_tz, prev_instant, tz, instant) {
+  utc_offset_hours(tz, instant) - utc_offset_hours(prev_tz, prev_instant)
+}
+
+# Great-circle distance in km (haversine). Load proxy, not a flight plan.
+haversine_km <- function(lat1, lon1, lat2, lon2) {
+  rad <- pi / 180
+  dlat <- (lat2 - lat1) * rad
+  dlon <- (lon2 - lon1) * rad
+  a <- sin(dlat / 2)^2 + cos(lat1 * rad) * cos(lat2 * rad) * sin(dlon / 2)^2
+  6371.0088 * 2 * asin(pmin(1, sqrt(a)))
+}

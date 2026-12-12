@@ -20,10 +20,12 @@
 #'
 #' @export
 #' @examples
+#' \dontrun{
 #' nba_injuries(start_date = "2012-01-01",
 #'              end_date = "2014-01-01",
 #'              player = "Pau Gasol",
 #'             team = "Lakers")
+#' }
 #'
 #'
 

@@ -1,26 +1,36 @@
 Package: airball
 Title: Schedule & Travel Related Metrics in Basketball
-Version: 1.0
-Authors@R: person(given = "Jose", family = "Fernandez", role = c("aut", "cre"), email = "jose.fernandezdv@gmail.com")
-Maintainer: Jose Fernandez <jose.fernandezdv@gmail.com>
-Description: Quick calculations of common travel and schedule related information for Basketball teams (currently only NBA teams) and various different seasons (since 1947). The retrieved data includes distance travelled between games, time zone for each game, time shifts betwen games, number of rest days between games, estimated flight duration, etc. Plotting options enable users to visualize maps of flight paths between games. This package uses the game_logs() function from the really useful nbastatR package written by Bresler. A (2020) <https://github.com/abresler/nbastatR> to query seasonn schedule and player stats from publicly available sources.
+Version: 1.1.0
+Authors@R: person(given = "Jose", family = "Fernandez", role = c("aut", "cre"), email = "40781886+josedv82@users.noreply.github.com")
+Maintainer: Jose Fernandez <40781886+josedv82@users.noreply.github.com>
+Description: Schedule, travel and recovery-load metrics for NBA teams:
+    venue-to-venue travel distance, DST-aware time-zone shift, rest
+    days and hours, and schedule density. The current season is read
+    by a thin fetcher for the NBA CDN schedule (official game ids,
+    UTC tip-off times, arena); historical seasons and player game
+    logs come from hoopR loaders (Suggests only). Both NBA and ESPN
+    game ids are preserved. Previously depended on nbastatR (no
+    longer maintained) and a Basketball-Reference scrape; both were
+    removed in 1.1.0.
 License: MIT + file LICENSE
 Encoding: UTF-8
 LazyData: true
-Imports: 
+Depends:
+    R (>= 4.1)
+Imports:
     dplyr,
     ggplot2,
+    httr2,
+    jsonlite,
     lubridate,
-    tidyr,
     magrittr,
-    nbastatR,
-    lutz,
-    geosphere,
-    maps,
-    zoo,
     ggthemes,
     rvest,
     xml2
+Suggests:
+    hoopR,
+    testthat (>= 3.0.0)
+Config/testthat/edition: 3
 Roxygen: list(markdown = TRUE)
 RoxygenNote: 7.1.1
 URL: https://github.com/josedv82/airball
