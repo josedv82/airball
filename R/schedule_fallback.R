@@ -244,7 +244,10 @@ load_schedule_hoopr <- function(seasons = NULL, crosswalk = NULL,
     require_hoopr("hoopR schedule fallback")
     loader <- function(seasons) hoopR::load_nba_schedule(seasons = seasons)
   }
-  raw <- loader(seasons = as.integer(seasons) + 1L)  # end-year convention
+  raw <- with_airball_progress(
+    paste0("downloading schedule via hoopR for season(s) ",
+           paste(seasons, collapse = ", ")),
+    loader(seasons = as.integer(seasons) + 1L))  # end-year convention
   out <- map_hoopr_schedule(raw, crosswalk = crosswalk)
   prov <- attr(out, "provenance")
   prov$requested_start_years <- as.integer(seasons)
@@ -277,8 +280,8 @@ fetch_current_schedule <- function(source = c("hoopr", "auto", "cdn"),
     cdn_fetcher <- function() fetch_nba_schedule_cdn(cache_dir = cache_dir)
   }
   if (source == "hoopr") {
-    message("airball: reading current-season schedule via hoopR ",
-            "(source = \"hoopr\"); NBA CDN not attempted.")
+    airball_progress("reading current-season schedule via hoopR ",
+                     "(source = \"hoopr\"); NBA CDN not attempted.")
     sched <- load_schedule_hoopr(crosswalk = crosswalk,
                                  loader = hoopr_loader)
     return(list(schedule = sched, provenance = attr(sched, "provenance"),

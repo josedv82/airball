@@ -23,6 +23,9 @@ nba_player_travel <- function(start_season = NULL,
   if (is.null(end_season)) end_season <- current
   if (is.null(start_season)) start_season <- end_season
 
+  airball_progress("building player travel for season(s) ",
+                   paste(start_season:end_season, collapse = ", "),
+                   " ...")
   logs <- load_player_game_logs_history(start_season:end_season)
   travel <- nba_travel(start_season = start_season, end_season = end_season,
                        team = team, return_home = return_home,
