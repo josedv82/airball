@@ -11,12 +11,11 @@ the schedule around this game?
 
 <img src="man/images/airballlogo.PNG" align="right" width="300" />
 
-> **Not an R user?** The same metrics are available over the web
-> via [airball_api](https://github.com/josedv82/airball_api) —
-> live at https://airball-api.onrender.com, no sign-up needed.
-> Start with
-> [/v1/teams/LAL/road-trip](https://airball-api.onrender.com/v1/teams/LAL/road-trip)
-> (swap in any team code).
+> The same metrics are also served over HTTP by
+> [airball_api](https://github.com/josedv82/airball_api), live at
+> https://airball-api.onrender.com. Use the package for raw
+> tables and your own analysis; use the API when a dashboard or
+> app just needs the numbers.
 
 ## Why
 
