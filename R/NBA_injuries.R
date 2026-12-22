@@ -107,9 +107,11 @@ nba_injuries <- function(start_date = "2017-01-01",
           "AppleWebKit/605.1.15 (KHTML, like Gecko) ",
           "Version/17.4 Safari/605.1.15"))
       req <- httr2::req_timeout(req, 30)
+      req <- httr2::req_error(req, is_error = function(resp) FALSE)
       resp <- httr2::req_perform(req)
       if (httr2::resp_status(resp) != 200L) {
-        stop(sprintf("prosportstransactions.com returned HTTP %d.",
+        stop(sprintf(paste0("prosportstransactions.com returned ",
+                            "HTTP %d (blocked)."),
                      httr2::resp_status(resp)), call. = FALSE)
       }
       page <- .injuries_parse_page(httr2::resp_body_string(resp))
