@@ -28,8 +28,13 @@
 #' @param team Character. Optional team filter: nickname
 #'   (`"Nuggets"`), full name (`"Denver Nuggets"`) or tricode
 #'   (`"DEN"`). Blank means all teams.
-#' @param source `"nba"` (official injury-report PDFs, default) or
+#' @param source `"auto"` (default: hoopR historical reports from
+#'   2018-19, falling back to NBA PDFs), `"hoopr"`, `"nba"`
+#'   (official PDFs, rolling ~365-day archive) or
 #'   `"prosportstransactions"` (the old transaction scrape).
+#' @param cache_dir Optional directory for parsed season tables
+#'   (`.rds`), so repeat historical queries do not refetch.
+#'   PDFs are never stored. `NULL` (default) means no cache.
 #' @param sample_every Integer. Sample one report every this many
 #'   days across the range (default 3, capped at 21 reports).
 #'   Ignored for the prosportstransactions source.
@@ -211,9 +216,24 @@ nba_injuries <- function(start_date = Sys.Date() - 13L,
                          end_date = Sys.Date(),
                          player = "",
                          team = "",
-                         source = c("nba", "prosportstransactions"),
-                         sample_every = 3L) {
+                         source = c("auto", "hoopr", "nba", "prosportstransactions"),
+                         sample_every = 3L,
+                         cache_dir = NULL) {
   source <- match.arg(source)
+  if (source %in% c("auto", "hoopr")) {
+    hist <- tryCatch(
+      .nba_injuries_hoopr(start_date, end_date, player, team,
+                          cache_dir),
+      error = function(e) e)
+    if (!inherits(hist, "error")) return(hist)
+    if (identical(source, "hoopr")) {
+      message("nba_injuries: ", conditionMessage(hist))
+      return(NA)
+    }
+    airball_progress("hoopR injury history unavailable (",
+                     conditionMessage(hist),
+                     "); falling back to NBA report PDFs")
+  }
   if (identical(source, "prosportstransactions")) {
     return(.nba_injuries_prosportstransactions(
       start_date, end_date, player, team))
@@ -461,4 +481,155 @@ nba_injuries <- function(start_date = Sys.Date() - 13L,
     NA
   })
   result
+}
+
+# --- Historical: hoopR official injury reports ------------------
+# hoopR::load_nba_stats_injury_report() publishes every entry of
+# the league's official game-day injury reports from 2018-19
+# (seasons = start year), one row per player per game per report
+# version. That is the historical record: the NBA's own PDF
+# archive only keeps a rolling ~365 days (verified 2026-12-22:
+# 2025-12-22 present, 2025-12-21 gone). Rows are collapsed into
+# injury spells: same team/player/reason with gaps over 14 days
+# split into a new spell; Status is the worst seen in the spell.
+# cache_dir (opt-in) stores the parsed season tables as .rds so
+# repeat historical queries do not refetch; PDFs are never stored.
+
+.injury_seasons_for_range <- function(start_date, end_date) {
+  season_of <- function(d) {
+    y <- as.integer(format(d, "%Y"))
+    ifelse(as.integer(format(d, "%m")) >= 7L, y, y - 1L)
+  }
+  seq(season_of(as.Date(start_date)), season_of(as.Date(end_date)))
+}
+
+collapse_injury_spells <- function(rows) {
+  # rows: team_full, player, status, reason, date (report/game date)
+  if (is.null(rows) || !nrow(rows)) return(rows)
+  rows <- rows[order(rows$team_full, rows$player, rows$reason,
+                     rows$date), ]
+  pri <- c(Out = 5, Doubtful = 4, Questionable = 3, Probable = 2,
+           Available = 1)
+  key <- paste(rows$team_full, rows$player, rows$reason)
+  new_spell <- c(TRUE, key[-1] != key[-length(key)] |
+                   as.numeric(diff(rows$date)) > 14)
+  spell <- cumsum(new_spell)
+  do.call(rbind, lapply(split(seq_len(nrow(rows)), spell),
+    function(idx) {
+      r <- rows[idx, ]
+      data.frame(team_full = r$team_full[1], player = r$player[1],
+                 status = r$status[which.max(pri[r$status])],
+                 reason = r$reason[1], first = min(r$date),
+                 last = max(r$date), reports = length(idx),
+                 stringsAsFactors = FALSE)
+    }))
+}
+
+.nba_injuries_hoopr <- function(start_date, end_date, player, team,
+                                cache_dir = NULL) {
+  start_date <- as.Date(start_date)
+  end_date <- as.Date(end_date)
+  if (is.na(start_date) || is.na(end_date) || end_date < start_date) {
+    stop("start_date/end_date must be valid dates with ",
+         "end_date >= start_date.", call. = FALSE)
+  }
+  if (!requireNamespace("hoopR", quietly = TRUE)) {
+    stop("hoopR (Suggests) is needed for historical injuries; ",
+         "install.packages(\"hoopR\") or use source = \"nba\".",
+         call. = FALSE)
+  }
+  if (!"load_nba_stats_injury_report" %in%
+      getExportedNames("hoopR")) {
+    stop("Installed hoopR has no load_nba_stats_injury_report(); ",
+         "update hoopR for historical injuries.", call. = FALSE)
+  }
+  team_full <- .injury_resolve_team(team)
+  seasons <- .injury_seasons_for_range(start_date, end_date)
+  if (max(seasons) < 2018L) {
+    stop("Official injury-report coverage starts 2018-19; ",
+         "earlier history is only in source = ",
+         "\"prosportstransactions\".", call. = FALSE)
+  }
+  seasons <- seasons[seasons >= 2018L]
+  frames <- list()
+  for (s in seasons) {
+    cache_file <- if (!is.null(cache_dir)) {
+      dir.create(cache_dir, showWarnings = FALSE, recursive = TRUE)
+      file.path(cache_dir,
+                sprintf("nba-injury-report-%d.rds", s))
+    }
+    frame <- NULL
+    if (!is.null(cache_file) && file.exists(cache_file)) {
+      frame <- tryCatch(readRDS(cache_file),
+                        error = function(e) NULL)
+      if (!is.null(frame)) {
+        airball_progress("injury history ", s, "-", s + 1,
+                         " from cache (", nrow(frame), " rows)")
+      }
+    }
+    if (is.null(frame)) {
+      frame <- with_airball_progress(
+        sprintf("loading injury history %d-%d via hoopR", s, s + 1),
+        hoopR::load_nba_stats_injury_report(seasons = s))
+      frame <- as.data.frame(frame)
+      if (!is.null(cache_file)) saveRDS(frame, cache_file)
+    }
+    frames[[length(frames) + 1L]] <- frame
+  }
+  raw <- do.call(rbind, frames)
+  needed <- c("game_date", "team", "report_player_name",
+              "current_status", "reason")
+  if (!all(needed %in% names(raw))) {
+    stop("hoopR injury report schema changed; missing: ",
+         paste(setdiff(needed, names(raw)), collapse = ", "),
+         call. = FALSE)
+  }
+  rows <- data.frame(
+    date = as.Date(raw$game_date), team_full = raw$team,
+    player = .injury_flip_name(raw$report_player_name),
+    status = raw$current_status, reason = raw$reason,
+    stringsAsFactors = FALSE)
+  rows <- rows[!is.na(rows$date) & !is.na(rows$player) &
+                 grepl("Injury/Illness|Return to Competition",
+                       rows$reason) &
+                 rows$date >= start_date & rows$date <= end_date, ]
+  if (!is.null(team_full)) {
+    rows <- rows[rows$team_full == team_full, ]
+  }
+  spells <- collapse_injury_spells(rows)
+  empty <- data.frame(
+    Date = as.Date(character(0)), Team = character(0),
+    Acquired = character(0), Relinquished = character(0),
+    Notes = character(0), Player = character(0),
+    Status = character(0), Reason = character(0),
+    FirstSeen = as.Date(character(0)),
+    LastSeen = as.Date(character(0)), stringsAsFactors = FALSE)
+  data <- if (!is.null(spells) && nrow(spells)) {
+    data.frame(
+      Date = spells$first,
+      Team = .injury_team_nickname(spells$team_full),
+      Acquired = NA_character_, Relinquished = spells$player,
+      Notes = paste0(spells$status, " \u2014 ", spells$reason),
+      Player = spells$player, Status = spells$status,
+      Reason = spells$reason, FirstSeen = spells$first,
+      LastSeen = spells$last, stringsAsFactors = FALSE)
+  } else {
+    empty
+  }
+  if (nzchar(trimws(player))) {
+    data <- data[grepl(tolower(trimws(player)),
+                       tolower(data$Player), fixed = TRUE), ]
+  }
+  data <- data[order(data$Date, data$Team, data$Player), ]
+  rownames(data) <- NULL
+  out <- dplyr::as_tibble(data)
+  attr(out, "source") <-
+    "NBA official injury reports via hoopR (2018-19 onwards)"
+  attr(out, "coverage") <- list(
+    from = start_date, to = end_date, seasons = seasons,
+    report_rows = nrow(rows),
+    note = paste0("Every published report entry in range, ",
+                  "collapsed into spells (gap > 14 days splits). ",
+                  "Coverage starts 2018-19."))
+  out
 }
