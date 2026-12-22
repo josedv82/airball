@@ -1,35 +1,334 @@
 #' NBA Injury List
 #'
-#' Returns a dataframe with injury transactions. This function queries data from <https://www.prosportstransactions.com/>
+#' Injury records from the NBA's official injury reports, archived
+#' by date as PDFs at
+#' <https://ak-static.cms.nba.com/referee/injury/> (for example
+#' `Injury-Report_2026-11-08_10_30PM.pdf`). Reports are sampled
+#' across the requested range, so this is a sampled record of who
+#' was listed, not a daily-complete transaction history: an injury
+#' that appears and resolves between sampled dates can be missed.
+#' The sampled dates are returned in the `sampled_dates` attribute.
 #'
-#' @param start_date Date. Minimum date to query data from. (i.e. 2010-12-03). It defaults to 2017-01-01 if not specified.
-#' @param end_date Date. Maximum date to query data to. (i.e. 2018-12-14). It defaults to 2018-01-01 if not specified.
-#' @param player Character String. Filter data by a specific player. (i.e. Pau Gasol). Note that if only the last name is indicated (i.e. Gasol) it will return results for all players with the same last name. It defaults to blank if not indicated.
-#' @param team Character String. The nickname of a unique team to query. (i.e. Lakers). It defaults to blank (all teams) if not indicated.
+#' The previous source, prosportstransactions.com, blocks many
+#' networks outright (HTTP 403 / bot challenge, verified
+#' 2026-12-22), so it is no longer the default. It remains
+#' available with `source = "prosportstransactions"`.
 #'
-#' @return A tibble with columns `Date` (transaction date),
-#'   `Team` (team nickname), `Acquired` (player acquired, usually
-#'   return to lineup), `Relinquished` (player relinquished, usually
-#'   pulled out of the lineup) and `Notes` (short description).
-#'   A query with no matching transactions returns an empty tibble
-#'   with those columns. On failure (including the source serving
-#'   a bot-challenge page, which it does to some datacenter IPs)
-#'   a message explains why and `NA` is returned, as before.
+#' Reading the PDFs needs the `pdftools` package (Suggests) or the
+#' `pdftotext` system binary (poppler-utils). If neither is
+#' available the function messages how to install pdftools and
+#' returns `NA`, as before on failure.
+#'
+#' @param start_date Date or `"YYYY-MM-DD"`. First date to sample.
+#'   Defaults to 13 days ago.
+#' @param end_date Date or `"YYYY-MM-DD"`. Last date to sample.
+#'   Defaults to today.
+#' @param player Character. Optional player name filter; a partial
+#'   name (for example a surname) matches.
+#' @param team Character. Optional team filter: nickname
+#'   (`"Nuggets"`), full name (`"Denver Nuggets"`) or tricode
+#'   (`"DEN"`). Blank means all teams.
+#' @param source `"nba"` (official injury-report PDFs, default) or
+#'   `"prosportstransactions"` (the old transaction scrape).
+#' @param sample_every Integer. Sample one report every this many
+#'   days across the range (default 3, capped at 21 reports).
+#'   Ignored for the prosportstransactions source.
+#'
+#' @return A tibble with columns `Date` (first sampled date the
+#'   player was listed with this reason), `Team` (team nickname),
+#'   `Acquired` (always `NA` for the NBA source; kept for
+#'   compatibility), `Relinquished` (player name), `Notes`
+#'   (worst status seen and reason), plus `Player`, `Status`,
+#'   `Reason`, `FirstSeen` and `LastSeen`. Attributes:
+#'   `source`, `sampled_dates`, `reports_fetched`. A range with no
+#'   matching records returns an empty tibble with those columns.
+#'   On failure a message explains why and `NA` is returned.
 #'
 #' @export
 #' @examples
 #' \dontrun{
-#' nba_injuries(start_date = "2012-01-01",
-#'              end_date = "2014-01-01",
-#'              player = "Pau Gasol",
-#'             team = "Lakers")
+#' nba_injuries(start_date = "2026-10-24", end_date = "2026-11-23",
+#'              team = "DEN")
 #' }
 #'
-#'
 
-# Parse one prosportstransactions search-results page into raw
-# transaction rows. Reports a bot challenge or a missing table
-# instead of letting them surface as a generic parse error.
+.injury_team_full <- c(
+  ATL = "Atlanta Hawks", BOS = "Boston Celtics",
+  BKN = "Brooklyn Nets", CHA = "Charlotte Hornets",
+  CHI = "Chicago Bulls", CLE = "Cleveland Cavaliers",
+  DAL = "Dallas Mavericks", DEN = "Denver Nuggets",
+  DET = "Detroit Pistons", GSW = "Golden State Warriors",
+  HOU = "Houston Rockets", IND = "Indiana Pacers",
+  LAC = "LA Clippers", LAL = "Los Angeles Lakers",
+  MEM = "Memphis Grizzlies", MIA = "Miami Heat",
+  MIL = "Milwaukee Bucks", MIN = "Minnesota Timberwolves",
+  NOP = "New Orleans Pelicans", NYK = "New York Knicks",
+  OKC = "Oklahoma City Thunder", ORL = "Orlando Magic",
+  PHI = "Philadelphia 76ers", PHX = "Phoenix Suns",
+  POR = "Portland Trail Blazers", SAC = "Sacramento Kings",
+  SAS = "San Antonio Spurs", TOR = "Toronto Raptors",
+  UTA = "Utah Jazz", WAS = "Washington Wizards")
+
+.injury_team_nickname <- function(full) {
+  nick <- c("Atlanta Hawks" = "Hawks", "Boston Celtics" = "Celtics",
+            "Brooklyn Nets" = "Nets", "Charlotte Hornets" = "Hornets",
+            "Chicago Bulls" = "Bulls",
+            "Cleveland Cavaliers" = "Cavaliers",
+            "Dallas Mavericks" = "Mavericks",
+            "Denver Nuggets" = "Nuggets",
+            "Detroit Pistons" = "Pistons",
+            "Golden State Warriors" = "Warriors",
+            "Houston Rockets" = "Rockets",
+            "Indiana Pacers" = "Pacers", "LA Clippers" = "Clippers",
+            "Los Angeles Lakers" = "Lakers",
+            "Memphis Grizzlies" = "Grizzlies", "Miami Heat" = "Heat",
+            "Milwaukee Bucks" = "Bucks",
+            "Minnesota Timberwolves" = "Timberwolves",
+            "New Orleans Pelicans" = "Pelicans",
+            "New York Knicks" = "Knicks",
+            "Oklahoma City Thunder" = "Thunder",
+            "Orlando Magic" = "Magic",
+            "Philadelphia 76ers" = "76ers", "Phoenix Suns" = "Suns",
+            "Portland Trail Blazers" = "Blazers",
+            "Sacramento Kings" = "Kings",
+            "San Antonio Spurs" = "Spurs",
+            "Toronto Raptors" = "Raptors", "Utah Jazz" = "Jazz",
+            "Washington Wizards" = "Wizards")
+  unname(nick[full])
+}
+
+# Resolve a team filter (tricode, full name or nickname, any case)
+# to the full team name used in the reports; NULL means all teams.
+.injury_resolve_team <- function(team) {
+  if (is.null(team) || !nzchar(trimws(team))) return(NULL)
+  team <- trimws(team)
+  if (toupper(team) %in% names(.injury_team_full)) {
+    return(unname(.injury_team_full[toupper(team)]))
+  }
+  full <- unname(.injury_team_full)
+  hit <- full[tolower(full) == tolower(team)]
+  if (length(hit)) return(hit)
+  nick <- .injury_team_nickname(full)
+  hit <- full[tolower(nick) == tolower(team)]
+  if (length(hit)) return(hit)
+  stop("Unknown team '", team, "'. Use a nickname, full name or ",
+       "tricode, or leave blank for all teams.", call. = FALSE)
+}
+
+# "Doncic, Luka" -> "Luka Doncic"; suffixes stay with the surname.
+.injury_flip_name <- function(x) {
+  vapply(x, function(one) {
+    parts <- trimws(strsplit(one, ",", fixed = TRUE)[[1]])
+    if (length(parts) >= 2L) paste(parts[2], parts[1]) else one
+  }, character(1), USE.NAMES = FALSE)
+}
+
+# Parse extracted text of one official injury report. Works with
+# both pdftotext -layout and pdftools::pdf_text output: player
+# rows are "Surname, First   Status   Reason", the reason may wrap
+# onto lines above/below at the far right, and team headings set
+# the current team. Only Injury/Illness and Return to Competition
+# reasons are kept (G League assignments etc. are not injuries).
+parse_nba_injury_report <- function(pages, team_full = NULL) {
+  lines <- unlist(strsplit(paste(pages, collapse = "\n"), "\n",
+                           fixed = TRUE))
+  current_team <- NA_character_
+  pending_reason <- ""
+  out <- list()
+  status_pat <- "(Out|Questionable|Doubtful|Probable|Available)"
+  name_pat <- paste0(
+    "([A-Z][A-Za-z'’.-]+(?: [A-Z][A-Za-z'’.-]+)*, ",
+    "[A-Z][A-Za-z'’.-]+(?: [A-Z]\\.)?",
+    "(?: (?:Jr\\.|Sr\\.|II|III|IV))?)")
+  for (ln in lines) {
+    for (tn in unname(.injury_team_full)) {
+      if (grepl(tn, ln, fixed = TRUE)) current_team <- tn
+    }
+    if (!is.null(team_full) &&
+        !identical(current_team, team_full)) next
+    if (is.na(current_team)) next
+    m <- regmatches(ln, regexec(paste0(name_pat, "\\s+", status_pat,
+                                       "\\b\\s*(.*)$"), ln))[[1]]
+    if (length(m) < 4L) {
+      if (grepl("^\\s{40,}Injury/Illness", ln) ||
+          grepl("^\\s{40,}Return to Competition", ln)) {
+        pending_reason <- trimws(ln)
+      } else if (grepl("^\\s{40,}[A-Z]", ln) &&
+                 !grepl("Injury Report:|Page [0-9]+ of", ln)) {
+        if (nzchar(pending_reason)) {
+          # Continuation of a wrapped reason above the player row.
+          pending_reason <- paste(pending_reason, trimws(ln))
+        } else if (length(out)) {
+          # Wrapped reason continuing below the player row.
+          last <- out[[length(out)]]
+          last$reason <- paste(last$reason, trimws(ln))
+          out[[length(out)]] <- last
+        }
+      }
+      next
+    }
+    reason <- trimws(m[4])
+    if (!nzchar(reason) && nzchar(pending_reason)) {
+      reason <- pending_reason
+    }
+    pending_reason <- ""
+    if (!grepl("Injury/Illness|Return to Competition", reason)) next
+    out[[length(out) + 1L]] <- data.frame(
+      team_full = current_team, player = .injury_flip_name(m[2]),
+      status = m[3], reason = reason, stringsAsFactors = FALSE)
+  }
+  if (!length(out)) return(NULL)
+  do.call(rbind, out)
+}
+
+# Extract text from a PDF: pdftools if installed, else the
+# pdftotext binary, else a loud, actionable error.
+.injury_pdf_text <- function(path) {
+  if (requireNamespace("pdftools", quietly = TRUE)) {
+    return(pdftools::pdf_text(path))
+  }
+  if (nzchar(Sys.which("pdftotext"))) {
+    return(system2("pdftotext", c("-layout", path, "-"),
+                   stdout = TRUE, stderr = FALSE))
+  }
+  stop("Reading NBA injury reports needs the pdftools package ",
+       "(install.packages(\"pdftools\")) or the pdftotext system ",
+       "binary (poppler-utils). Neither was found.",
+       call. = FALSE)
+}
+
+.injury_report_dates <- function(start_date, end_date, sample_every) {
+  dates <- unique(c(start_date,
+                    seq(start_date, end_date, by = sample_every),
+                    end_date))
+  if (length(dates) > 21L) {
+    dates <- dates[round(seq(1, length(dates), length.out = 21))]
+  }
+  dates
+}
+
+nba_injuries <- function(start_date = Sys.Date() - 13L,
+                         end_date = Sys.Date(),
+                         player = "",
+                         team = "",
+                         source = c("nba", "prosportstransactions"),
+                         sample_every = 3L) {
+  source <- match.arg(source)
+  if (identical(source, "prosportstransactions")) {
+    return(.nba_injuries_prosportstransactions(
+      start_date, end_date, player, team))
+  }
+  result <- tryCatch({
+    start_date <- as.Date(start_date)
+    end_date <- as.Date(end_date)
+    if (is.na(start_date) || is.na(end_date) ||
+        end_date < start_date) {
+      stop("start_date/end_date must be valid dates with ",
+           "end_date >= start_date.", call. = FALSE)
+    }
+    team_full <- .injury_resolve_team(team)
+    dates <- .injury_report_dates(start_date, end_date,
+                                  max(1L, as.integer(sample_every)))
+    seen <- list()
+    fetched <- 0L
+    with_airball_progress(
+      sprintf("reading %d NBA injury report(s)", length(dates)), {
+        for (d in dates) {
+          d <- as.Date(d, origin = "1970-01-01")
+          got <- NULL
+          for (tm in c("10_30PM", "09_15PM", "05_30PM",
+                       "12_00PM")) {
+            url <- sprintf(paste0(
+              "https://ak-static.cms.nba.com/referee/injury/",
+              "Injury-Report_%s_%s.pdf"),
+              format(d, "%Y-%m-%d"), tm)
+            tmp <- tempfile(fileext = ".pdf")
+            ok <- tryCatch({
+              req <- httr2::request(url)
+              req <- httr2::req_timeout(req, 20)
+              req <- httr2::req_error(
+                req, is_error = function(r) FALSE)
+              resp <- httr2::req_perform(req)
+              if (httr2::resp_status(resp) != 200L) FALSE else {
+                writeBin(httr2::resp_body_raw(resp), tmp)
+                TRUE
+              }
+            }, error = function(e) FALSE)
+            if (isTRUE(ok)) {
+              got <- tmp
+              break
+            }
+          }
+          if (is.null(got)) next
+          fetched <- fetched + 1L
+          rows <- parse_nba_injury_report(
+            .injury_pdf_text(got), team_full)
+          if (is.null(rows)) next
+          pri <- c(Out = 5, Doubtful = 4, Questionable = 3,
+                   Probable = 2, Available = 1)
+          for (i in seq_len(nrow(rows))) {
+            key <- paste(rows$team_full[i], rows$player[i],
+                         rows$reason[i])
+            if (is.null(seen[[key]])) {
+              seen[[key]] <- list(
+                team_full = rows$team_full[i],
+                player = rows$player[i], status = rows$status[i],
+                reason = rows$reason[i], first = d, last = d)
+            } else {
+              seen[[key]]$last <- d
+              if (pri[[rows$status[i]]] >
+                  pri[[seen[[key]]$status]]) {
+                seen[[key]]$status <- rows$status[i]
+              }
+            }
+          }
+        }
+      })
+    if (!fetched) {
+      stop("No NBA injury report PDFs could be fetched for ",
+           format(start_date), " to ", format(end_date),
+           " (reports exist for in-season dates).", call. = FALSE)
+    }
+    empty <- data.frame(
+      Date = as.Date(character(0)), Team = character(0),
+      Acquired = character(0), Relinquished = character(0),
+      Notes = character(0), Player = character(0),
+      Status = character(0), Reason = character(0),
+      FirstSeen = as.Date(character(0)),
+      LastSeen = as.Date(character(0)), stringsAsFactors = FALSE)
+    data <- if (length(seen)) {
+      do.call(rbind, lapply(seen, function(s) data.frame(
+        Date = s$first, Team = .injury_team_nickname(s$team_full),
+        Acquired = NA_character_, Relinquished = s$player,
+        Notes = paste0(s$status, " — ", s$reason),
+        Player = s$player, Status = s$status, Reason = s$reason,
+        FirstSeen = s$first, LastSeen = s$last,
+        stringsAsFactors = FALSE)))
+    } else {
+      empty
+    }
+    if (nzchar(trimws(player))) {
+      data <- data[grepl(tolower(trimws(player)),
+                         tolower(data$Player), fixed = TRUE), ]
+    }
+    data <- data[order(data$Date, data$Team, data$Player), ]
+    rownames(data) <- NULL
+    out <- dplyr::as_tibble(data)
+    attr(out, "source") <- "NBA official injury report PDFs"
+    attr(out, "sampled_dates") <- dates
+    attr(out, "reports_fetched") <- fetched
+    out
+  }, error = function(cond) {
+    message("nba_injuries: ", conditionMessage(cond))
+    NA
+  })
+  result
+}
+
+# --- Legacy prosportstransactions source -------------------------
+# Kept behind source = "prosportstransactions". The site blocks
+# many networks (HTTP 403 / bot challenge, verified 2026-12-22).
+
 .injuries_parse_page <- function(body) {
   if (grepl("One moment, please", body, fixed = TRUE)) {
     return(list(challenge = TRUE, has_table = FALSE,
@@ -81,22 +380,17 @@
        rows = rows, n_body_rows = length(body_rows))
 }
 
-nba_injuries <- function(start_date = "2017-01-01",
-                         end_date = "2018-01-01",
-                         player = "",
-                         team = "") {
-
+.nba_injuries_prosportstransactions <- function(start_date, end_date,
+                                                player, team) {
   result <- tryCatch({
-
-    player <- gsub(" ", "+", player, fixed = TRUE)
-    team <- gsub(" ", "+", team, fixed = TRUE)
-
+    player_q <- gsub(" ", "+", player, fixed = TRUE)
+    team_q <- gsub(" ", "+", team, fixed = TRUE)
     pages <- list()
     start <- 0L
     repeat {
       url <- paste0(
         "https://www.prosportstransactions.com/basketball/Search/",
-        "SearchResults.php?Player=", player, "&Team=", team,
+        "SearchResults.php?Player=", player_q, "&Team=", team_q,
         "&BeginDate=", start_date, "&EndDate=", end_date,
         "&ILChkBx=yes&InjuriesChkBx=yes&PersonalChkBx=yes",
         "&Submit=Search&start=", start)
@@ -137,7 +431,6 @@ nba_injuries <- function(start_date = "2017-01-01",
              "narrow the date range.", call. = FALSE)
       }
     }
-
     empty <- data.frame(Date = as.Date(character(0)),
                         Team = character(0),
                         Acquired = character(0),
@@ -160,15 +453,12 @@ nba_injuries <- function(start_date = "2017-01-01",
     data$Notes <- trimws(data$Notes)
     data <- data[order(data$Date), ]
     rownames(data) <- NULL
-    dplyr::as_tibble(data)
-
+    out <- dplyr::as_tibble(data)
+    attr(out, "source") <- "prosportstransactions.com"
+    out
   }, error = function(cond) {
     message("nba_injuries: ", conditionMessage(cond))
-    # Choose a return value in case of error
-    return(NA)
-
+    NA
   })
-
-  return(result)
-
+  result
 }

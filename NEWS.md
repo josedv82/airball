@@ -1,3 +1,20 @@
+# airball (development version)
+
+* `nba_injuries()` now reads the NBA's official injury-report PDFs
+  (sampled across the requested range) instead of
+  prosportstransactions.com, which blocks many networks outright
+  (HTTP 403 / bot challenge, verified 2026-12-22). The old source
+  remains available with `source = "prosportstransactions"`.
+  Breaking: default dates are now the last 14 days (was
+  2017-2018); `team` accepts nickname, full name or tricode;
+  output keeps `Date`/`Team`/`Acquired`/`Relinquished`/`Notes`
+  and adds `Player`, `Status`, `Reason`, `FirstSeen`, `LastSeen`
+  plus `source`/`sampled_dates`/`reports_fetched` attributes.
+  Reading the PDFs needs `pdftools` (Suggests) or the `pdftotext`
+  binary; without either it messages how to install and returns
+  `NA`. Sampled, not daily-complete: an injury appearing and
+  resolving between sampled dates can be missed.
+
 # airball 2.0.0 (2026-12-22)
 
 ## Breaking changes

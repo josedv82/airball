@@ -19,3 +19,27 @@ test_that("injuries page parser spots the bot challenge", {
   expect_true(page$challenge)
   expect_false(page$has_table)
 })
+
+test_that("official injury report parser reads the fixture", {
+  path <- testthat::test_path(
+    "fixtures", "injury-report-2026-11-08.txt")
+  skip_if_not(file.exists(path))
+  rows <- parse_nba_injury_report(readLines(path, warn = FALSE))
+  expect_true(any(rows$player == "Luka Doncic" &
+                    rows$status == "Out"))
+  expect_true(any(rows$player == "Dominick Barlow"))
+  # G League assignments are not injuries.
+  expect_false(any(grepl("G League", rows$reason)))
+  den <- parse_nba_injury_report(readLines(path, warn = FALSE),
+                                 "Denver Nuggets")
+  expect_true(is.null(den) || all(den$team_full == "Denver Nuggets"))
+})
+
+test_that("injury team filter resolves nickname/full/tricode", {
+  expect_equal(.injury_resolve_team("DEN"), "Denver Nuggets")
+  expect_equal(.injury_resolve_team("nuggets"), "Denver Nuggets")
+  expect_equal(.injury_resolve_team("Denver Nuggets"),
+               "Denver Nuggets")
+  expect_null(.injury_resolve_team(""))
+  expect_error(.injury_resolve_team("Sonics"))
+})
