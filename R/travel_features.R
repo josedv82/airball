@@ -8,6 +8,10 @@
 #' calendar days off between games (back-to-back = 0, season opener =
 #' `NA` with `rest_reason = "no_previous_game"`; the legacy sentinel
 #' `15` is gone). Unplayed games have `W/L = NA` (legacy `"-"` is gone).
+#' Played games also carry `score_for`, `score_against`, `margin`
+#' and a `result` string (e.g. `"W 112-104"`) from the row team's
+#' perspective; these are outcome columns and must be excluded from
+#' any pre-game feature set.
 #' Travel is venue-to-venue great-circle distance; time-zone shift is
 #' the signed UTC-offset change evaluated at each tip-off instant
 #' (DST-aware).
@@ -108,6 +112,14 @@ compute_travel_features <- function(games, flight_speed = 550,
         is_neutral_site = v$neutral,
         `W/L` = if (is.na(score_for) || is.na(score_against)) NA_character_
                 else if (score_for > score_against) "W" else "L",
+        # Final score from this team's perspective. Outcome columns:
+        # exclude from any pre-game feature set (target leakage).
+        score_for = score_for, score_against = score_against,
+        margin = if (is.na(score_for) || is.na(score_against)) NA_integer_
+                 else as.integer(score_for - score_against),
+        result = if (is.na(score_for) || is.na(score_against)) NA_character_
+                 else paste0(if (score_for > score_against) "W " else "L ",
+                             score_for, "-", score_against),
         City = v$city, Venue = v$name,
         Latitude = v$lat, Longitude = v$lon, TZ = v$tz,
         venue_elevation_m = v$elev,

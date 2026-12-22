@@ -91,3 +91,21 @@ test_that("Contract B: density, opponent advantage and altitude are emitted", {
   # missing leg is inside the window.
   expect_true(is.na(b$cumulative_travel_km_7d[1]))
 })
+
+test_that("played games carry score_for/against, margin and result", {
+  sched <- parse_schedule_cdn(testthat::test_path(
+    "fixtures", "scheduleLeagueV2_fixture.json"))
+  feats <- compute_travel_features(sched)
+  played <- feats[!is.na(feats$`W/L`), ]
+  expect_true(nrow(played) > 0)
+  expect_true(all(!is.na(played$score_for)))
+  expect_true(all(played$margin ==
+                    played$score_for - played$score_against))
+  expect_true(all(grepl("^[WL] [0-9]+-[0-9]+$", played$result)))
+  expect_true(all((played$margin > 0) == (played$`W/L` == "W")))
+  unplayed <- feats[is.na(feats$`W/L`), ]
+  if (nrow(unplayed)) {
+    expect_true(all(is.na(unplayed$score_for)))
+    expect_true(all(is.na(unplayed$result)))
+  }
+})
