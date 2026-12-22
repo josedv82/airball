@@ -11,6 +11,13 @@ the schedule around this game?
 
 <img src="man/images/airballlogo.PNG" align="right" width="300" />
 
+> **Not an R user?** The same metrics are available over the web
+> via [airball_api](https://github.com/josedv82/airball_api) —
+> live at https://airball-api.onrender.com, no sign-up needed.
+> Start with
+> [/v1/teams/LAL/road-trip](https://airball-api.onrender.com/v1/teams/LAL/road-trip)
+> (swap in any team code).
+
 ## Why
 
 The impact of schedule density and fixture congestion on team
@@ -182,6 +189,12 @@ nba_injuries(start_date = "2014-01-01", end_date = "2014-01-10")
 replaced with `NA` + reason, `Rest` is now calendar days off,
 travel is venue-to-venue, output is ascending, defaults are the
 current season and 550 mph. See [NEWS.md](NEWS.md) for the full list.
+
+## Part of a suite
+
+airball is the engine; [airball_api](https://github.com/josedv82/airball_api)
+is the delivery layer that serves these features over HTTP for
+dashboards and apps, so definitions stay consistent everywhere.
 
 ## Acknowledgements
 
