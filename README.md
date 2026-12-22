@@ -55,6 +55,10 @@ tip-off, including future (unplayed) games for the current season.
 - **Identity**: `game_id_nba` and `game_id_espn` (both preserved;
   neither is ever fabricated — see Data sources), season, phase,
   venue-local `Date`, `tipoff_utc`, team/opponent, home/away/neutral.
+- **Result** (played games): `W/L`, `score_for`, `score_against`,
+  `margin` and a `result` string such as `"W 112-104"`, from the
+  row team's perspective. These are outcome columns: exclude them
+  from any pre-game feature set.
 - **Travel**: venue-to-venue distance (`Distance_km`,
   `Distance_direct_km`), route, estimated flight time, direction
   (E/W), return-home modelling for long gaps between away games.
