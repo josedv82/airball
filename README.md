@@ -11,6 +11,12 @@ the schedule around this game?
 
 <img src="man/images/airballlogo.PNG" align="right" width="300" />
 
+> The same metrics are also served over HTTP by
+> [airball_api](https://github.com/josedv82/airball_api), live at
+> https://airball-api.onrender.com. Use the package for raw
+> tables and your own analysis; use the API when a dashboard or
+> app just needs the numbers.
+
 ## Why
 
 The impact of schedule density and fixture congestion on team
@@ -182,6 +188,12 @@ nba_injuries(start_date = "2014-01-01", end_date = "2014-01-10")
 replaced with `NA` + reason, `Rest` is now calendar days off,
 travel is venue-to-venue, output is ascending, defaults are the
 current season and 550 mph. See [NEWS.md](NEWS.md) for the full list.
+
+## Part of a suite
+
+airball is the engine; [airball_api](https://github.com/josedv82/airball_api)
+is the delivery layer that serves these features over HTTP for
+dashboards and apps, so definitions stay consistent everywhere.
 
 ## Acknowledgements
 
