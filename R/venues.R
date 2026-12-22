@@ -81,7 +81,7 @@ nba_venues <- function() {
                  "America/Denver","America/New_York"),
     stringsAsFactors = FALSE
   )
-  attr(venues, "venue_table_version") <- "2026.2-provisional"
+  attr(venues, "venue_table_version") <- "2026.3-provisional"
   venues
 }
 
@@ -140,4 +140,26 @@ haversine_km <- function(lat1, lon1, lat2, lon2) {
   dlon <- (lon2 - lon1) * rad
   a <- sin(dlat / 2)^2 + cos(lat1 * rad) * cos(lat2 * rad) * sin(dlon / 2)^2
   6371.0088 * 2 * asin(pmin(1, sqrt(a)))
+}
+
+# Neutral-site venues used for NBA international / showcase games.
+# Matched by arena city (and name where city is ambiguous). Elevations
+# rounded, provisional like the home table.
+neutral_venues <- function() {
+  data.frame(
+    venue_city = c("Mexico City","Paris","London","Berlin","Abu Dhabi",
+                   "Las Vegas","Honolulu","Vancouver","Montreal","Tokyo"),
+    venue_name = c("Arena CDMX","Accor Arena","The O2 Arena","Uber Arena",
+                   "Etihad Arena","T-Mobile Arena","Stan Sheriff Center",
+                   "Rogers Arena","Bell Centre","Saitama Super Arena"),
+    latitude = c(19.4956,48.8386,51.5030,52.5050,24.4570,
+                 36.1029,21.2933,49.2778,45.4961,35.8950),
+    longitude = c(-99.1753,2.3786,0.0032,13.4435,54.6050,
+                  -115.1784,-157.8185,-123.1088,-73.5693,139.6300),
+    venue_elevation_m = c(2240,35,5,34,5,610,5,10,30,10),
+    venue_tz = c("America/Mexico_City","Europe/Paris","Europe/London",
+                 "Europe/Berlin","Asia/Dubai","America/Los_Angeles",
+                 "Pacific/Honolulu","America/Vancouver","America/Toronto",
+                 "Asia/Tokyo"),
+    stringsAsFactors = FALSE)
 }

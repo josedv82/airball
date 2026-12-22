@@ -72,6 +72,10 @@ compute_travel_features <- function(games, flight_speed = 550,
     # Neutral site: use the actual venue if its city is in the table,
     # otherwise coordinates/tz are NA (never the home arena's).
     hit <- venues[venues$venue_city == arena_city, ]
+    if (nrow(hit) != 1L) {
+      nv <- neutral_venues()
+      hit <- nv[!is.na(arena_city) & nv$venue_city == arena_city, ]
+    }
     if (nrow(hit) == 1L) {
       list(name = g$arena_name %||% hit$venue_name, city = arena_city,
            lat = hit$latitude, lon = hit$longitude, tz = hit$venue_tz,
