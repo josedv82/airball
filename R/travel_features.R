@@ -26,7 +26,7 @@
 #' `is_high_altitude_venue` at the >= 1500 m convention, feature
 #' dictionary 5.7; neutral sites not in the venue table get `NA`,
 #' never the home arena's elevation). Density windows are venue-local
-#' calendar days, trailing window [date-(N-1), date] including this
+#' calendar days, trailing window \[date-(N-1), date\] including this
 #' game (feature dictionary 5.6), grouped by team and season to match
 #' `Rest`.
 #'

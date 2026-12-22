@@ -6,6 +6,7 @@
 #' nbastatR failure mode. Core current-season features run without it.
 #' Both ID namespaces are preserved: ESPN ids from hoopR, NBA ids via
 #' the SportsDataverse crosswalk; neither is ever discarded.
+#' @noRd
 
 require_hoopr <- function(what) {
   if (!requireNamespace("hoopR", quietly = TRUE)) {
@@ -36,7 +37,7 @@ pick_col <- function(df, aliases, required = TRUE) {
 #'   (hoopR names 2018-19 as 2019). Mapping is shared with the
 #'   current-season fallback reader, so history and fallback rows are
 #'   schema-identical. ESPN `season_type` has no play-in granularity:
-#'   play-in games arrive as `"playoffs"` [VERIFY on first live run].
+#'   play-in games arrive as `"playoffs"` \[VERIFY on first live run].
 #' @param crosswalk Optional data frame mapping ESPN to NBA game ids
 #'   (columns `game_id_espn`, `game_id_nba`; SportsDataverse
 #'   `nba_crosswalk` release). When supplied, both ids are carried.
@@ -54,6 +55,11 @@ load_schedule_history <- function(seasons, crosswalk = NULL) {
 #'
 #' Never overwrites an id that is already present; unmatched rows keep
 #' `NA` in the other namespace rather than a fabricated join key.
+#' @param schedule Canonical schedule data frame.
+#' @param crosswalk Data frame with `game_id_espn` and `game_id_nba`
+#'   columns mapping between the two id namespaces.
+#' @return The schedule with missing ids filled where the crosswalk
+#'   matches; existing ids are never overwritten.
 #' @export
 apply_game_id_crosswalk <- function(schedule, crosswalk) {
   need <- c("game_id_espn", "game_id_nba")

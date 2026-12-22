@@ -14,8 +14,8 @@
 #' the nbastatR failure mode). Without hoopR installed, a CDN failure
 #' is a loud error that says so.
 #'
-#' Known granularity loss on the fallback path [VERIFY on first live
-#' run]: ESPN `season_type` distinguishes preseason / regular /
+#' Known granularity loss on the fallback path \[VERIFY on first live
+#' run\]: ESPN `season_type` distinguishes preseason / regular /
 #' postseason only, so play-in games arrive as `"playoffs"`, not
 #' `"play_in"`, and the NBA Cup final is not distinguished either.
 #' `game_id_nba` is `NA` unless a crosswalk is supplied;
@@ -115,7 +115,7 @@ season_label_from_end_year <- function(end_year) {
 
 # ESPN season_type: 1 preseason, 2 regular, 3 postseason, 4 offseason
 # (SportsDataverse documentation). Play-in / cup final are inside
-# postseason on this path [VERIFY]; unknown stays NA, never guessed.
+# postseason on this path \[VERIFY\]; unknown stays NA, never guessed.
 phase_from_espn_season_type <- function(x) {
   unname(c("1" = "preseason", "2" = "regular",
            "3" = "playoffs")[as.character(x)] %||% NA_character_)
@@ -159,7 +159,7 @@ as_utc_posixct <- function(x) {
 #' `home_display_name`, `away_display_name`, `home_score`,
 #' `away_score`, `status_type_state`, `status_type_completed`.
 #' Aliases are accepted defensively; a missing required column fails
-#' with the actual column names. [VERIFY] on first live run:
+#' with the actual column names. \[VERIFY\] on first live run:
 #' `game_date_time` instant/tz handling, unplayed-score convention,
 #' and play-in phase granularity (see file header).
 #'

@@ -123,6 +123,11 @@ utc_offset_hours <- function(tz, instant) {
 #' Signed time-zone shift between two venues at their tip-off instants
 #'
 #' Positive = clocks move forward (eastward), negative = westward.
+#' @param prev_tz IANA time zone of the previous venue.
+#' @param prev_instant Previous tip-off instant (POSIXct, UTC).
+#' @param tz IANA time zone of the current venue.
+#' @param instant Current tip-off instant (POSIXct, UTC).
+#' @return Signed shift in hours.
 #' @export
 tz_shift_hours <- function(prev_tz, prev_instant, tz, instant) {
   utc_offset_hours(tz, instant) - utc_offset_hours(prev_tz, prev_instant)
