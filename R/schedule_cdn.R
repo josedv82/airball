@@ -51,6 +51,7 @@ fetch_nba_schedule_cdn <- function(cache_dir = NULL,
   }
 
   fetched_at <- format(Sys.time(), tz = "UTC", format = "%Y-%m-%dT%H:%M:%SZ")
+  airball_progress("fetching schedule from the NBA CDN ...")
   resp <- httr2::request(url) |>
     httr2::req_user_agent("airball R package (schedule fetch)") |>
     httr2::req_error(is_error = function(resp) FALSE) |>

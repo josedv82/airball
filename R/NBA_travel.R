@@ -70,8 +70,10 @@ nba_travel <- function(start_season = NULL,
     stop("No games for the requested seasons/phases.", call. = FALSE)
   }
 
-  out <- compute_travel_features(games, flight_speed = flight_speed,
-                                 return_home = return_home)
+  out <- with_airball_progress(
+    paste0("computing travel features for ", nrow(games), " games"),
+    compute_travel_features(games, flight_speed = flight_speed,
+                            return_home = return_home))
   if (!is.null(team)) {
     out <- out[out$Team %in% team | out$team_tricode %in% team, ]
     if (!nrow(out)) {

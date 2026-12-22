@@ -95,7 +95,10 @@ apply_game_id_crosswalk <- function(schedule, crosswalk) {
 #' @export
 load_player_game_logs_history <- function(seasons) {
   require_hoopr("Player game logs")
-  raw <- hoopR::load_nba_stats_player_game_logs(seasons = seasons)
+  raw <- with_airball_progress(
+    paste0("downloading player game logs via hoopR for season(s) ",
+           paste(seasons, collapse = ", ")),
+    hoopR::load_nba_stats_player_game_logs(seasons = seasons))
   out <- data.frame(
     game_id_nba = as.character(pick_col(raw, c("game_id", "GAME_ID"))),
     game_id_espn = NA_character_,
@@ -109,9 +112,9 @@ load_player_game_logs_history <- function(seasons) {
                                       required = FALSE)),
     player = as.character(pick_col(raw, c("player_name", "PLAYER_NAME",
                                           "athlete_display_name"))),
-    minutes = as.numeric(pick_col(raw, c("minutes", "MIN"),
+    minutes = as.numeric(pick_col(raw, c("min", "minutes", "MIN"),
                                   required = FALSE)),
-    points = as.numeric(pick_col(raw, c("points", "PTS"),
+    points = as.numeric(pick_col(raw, c("pts", "points", "PTS"),
                                  required = FALSE)),
     stringsAsFactors = FALSE
   )
