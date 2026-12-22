@@ -1,14 +1,14 @@
-#' Current-season schedule with hoopR fallback (CDN primary)
+#' Current-season schedule: hoopR primary, NBA CDN opt-in
 #'
-#' Approved 2026-12-13 after the live CDN check was again denied from
-#' the development environment (Akamai "Access Denied"; that proves
-#' only that network is blocked). The NBA CDN stays the primary
-#' current/future source where it is reachable; on any CDN failure
-#' (denial, HTTP error, schema drift) the schedule is read via hoopR
-#' instead, mapped to the *identical* canonical schema as
-#' [parse_schedule_cdn()], with a warning naming the switch. The
-#' switch is never silent, and the provenance stamp always names the
-#' source actually used.
+#' Live verification 2026-12-22: the NBA CDN schedule endpoint
+#' returned Akamai 403 "Access Denied" (and HTTP/2 stream resets)
+#' from both the development environment and a normal residential
+#' network, including with browser-style headers. hoopR is therefore
+#' the default primary current-season source; the thin CDN fetcher
+#' remains available opt-in (`source = "cdn"`, or `"auto"` for
+#' CDN-first with hoopR fallback) for networks where it is reachable.
+#' Both paths map to the *identical* canonical schema, any switch
+#' warns loudly, and provenance always names the source actually used.
 #'
 #' hoopR stays in Suggests, never Imports (its dependency weight is
 #' the nbastatR failure mode). Without hoopR installed, a CDN failure
@@ -254,11 +254,12 @@ load_schedule_hoopr <- function(seasons = NULL, crosswalk = NULL,
   out
 }
 
-#' Current-season schedule: CDN primary, hoopR fallback
+#' Current-season schedule: hoopR primary, CDN opt-in
 #'
-#' @param source `"auto"` (default): CDN first, hoopR on failure with
-#'   a warning naming the switch. `"cdn"`: CDN only, loud failure.
-#'   `"hoopr"`: hoopR only.
+#' @param source `"hoopr"` (default): hoopR only; the NBA CDN is not
+#'   attempted (it denies programmatic access, verified 2026-12-22).
+#'   `"auto"`: CDN first, hoopR on failure with a warning naming the
+#'   switch. `"cdn"`: CDN only, loud failure.
 #' @param cache_dir CDN cache directory; see [fetch_nba_schedule_cdn()].
 #' @param crosswalk Optional ESPN<->NBA id crosswalk, applied on
 #'   either path without overwriting existing ids.
@@ -267,7 +268,7 @@ load_schedule_hoopr <- function(seasons = NULL, crosswalk = NULL,
 #'   (names the source actually used, plus `fallback_reason` when the
 #'   fallback fired), and `source_used` (`"nba_cdn"` or `"hoopR"`).
 #' @export
-fetch_current_schedule <- function(source = c("auto", "cdn", "hoopr"),
+fetch_current_schedule <- function(source = c("hoopr", "auto", "cdn"),
                                    cache_dir = NULL, crosswalk = NULL,
                                    cdn_fetcher = NULL,
                                    hoopr_loader = NULL) {

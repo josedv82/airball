@@ -9,15 +9,14 @@
 #' the schema on ingest, and fails loudly (never silently substituting
 #' another source or an older season) on denial or drift.
 #'
-#' NOTE (2026-12-12, re-checked 2026-12-13): live access from the
-#' development environment used to write this code was denied by
-#' Akamai ("Access Denied"); the parser is built and tested against a
-#' frozen fixture derived from the documented schema. First live
-#' verification is running `fetch_nba_schedule_cdn()` once from a
-#' normal network. Callers who want resilience should use
-#' [fetch_current_schedule()], which falls back to hoopR (with a
-#' warning) when this fetcher fails; this function itself never
-#' substitutes another source.
+#' NOTE (live-verified 2026-12-22): this endpoint denied
+#' programmatic access (Akamai 403 / HTTP/2 stream resets) from both
+#' the development environment and a normal residential network,
+#' including with browser-style headers. It is therefore opt-in
+#' only; [fetch_current_schedule()] defaults to hoopR. The parser
+#' remains tested against a frozen fixture derived from the
+#' documented schema, for networks where the CDN is reachable.
+#' This function itself never substitutes another source.
 
 cdn_schedule_url <- function() {
   "https://cdn.nba.com/static/json/staticData/scheduleLeagueV2_1.json"
@@ -80,7 +79,7 @@ fetch_nba_schedule_cdn <- function(cache_dir = NULL,
          "\n  raw response cached at: ", paste0(raw_path, ".denied"),
          "\n  provenance: ", prov_path,
          "\nNo fallback source was substituted by this function ",
-         "(see fetch_current_schedule() for the hoopR fallback). If ",
+         "(fetch_current_schedule() defaults to hoopR). If ",
          "this is an access denial, retry from another network; if ",
          "the schema drifted, update parse_schedule_cdn() against ",
          "the cached payload.",

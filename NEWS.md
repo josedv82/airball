@@ -5,20 +5,22 @@
 * nbastatR is fully removed (unmaintained), including for player-travel
   history. The Basketball-Reference future-games scrape is removed from
   the runtime path (validation cross-check only, outside the package).
-* Current season: thin NBA CDN schedule fetcher
-  (`fetch_nba_schedule_cdn()` / `parse_schedule_cdn()`) with raw-payload
-  cache, provenance sidecar, schema validation, and loud failure on
-  access denial or schema drift. `fetch_current_schedule()` (used by
-  `nba_travel(schedule_source = "auto")`, the default) falls back to
-  hoopR on CDN failure — with a warning naming the switch, never
-  silently — mapping hoopR output to the identical canonical schema
-  (`map_hoopr_schedule()`); provenance always names the source
-  actually used. On the fallback path `game_id_nba` is `NA` unless a
-  crosswalk is supplied, and ESPN season types have no play-in
-  granularity (play-in games arrive as playoffs). Historical seasons
-  and player game logs: hoopR loaders in Suggests only
-  (`load_schedule_history()`, `load_player_game_logs_history()`);
-  core features run without hoopR, but the fallback needs it.
+* Current season: hoopR is the default primary source
+  (`fetch_current_schedule()`, used by `nba_travel()`), after live
+  verification on 2026-12-22 showed the NBA CDN schedule endpoint
+  denies programmatic access (Akamai 403 / HTTP/2 resets) from both
+  the development environment and a normal network. The thin CDN
+  fetcher (`fetch_nba_schedule_cdn()` / `parse_schedule_cdn()`, with
+  raw-payload cache, provenance sidecar and schema validation)
+  remains opt-in via `schedule_source = "cdn"`, and `"auto"` tries
+  the CDN first then falls back to hoopR with a warning naming the
+  switch, never silently. Both paths map to the identical canonical
+  schema; provenance always names the source actually used. On the
+  hoopR path `game_id_nba` is `NA` unless a crosswalk is supplied,
+  and ESPN season types have no play-in granularity (play-in games
+  arrive as playoffs). Historical seasons and player game logs:
+  hoopR loaders in Suggests only (`load_schedule_history()`,
+  `load_player_game_logs_history()`).
 * Both game ids are preserved (`game_id_nba`, `game_id_espn` via
   `apply_game_id_crosswalk()`); previously both were discarded.
 * Sentinels replaced with `NA`: season-opener `Rest` (was 15),

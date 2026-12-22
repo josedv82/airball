@@ -76,7 +76,7 @@ test_that("fallback: CDN denial warns and switches, provenance names hoopR", {
   deny <- function() stop("NBA CDN schedule fetch failed: HTTP 403")
   loader <- function(seasons) hoopr_fixture()
   expect_warning(
-    res <- fetch_current_schedule(cdn_fetcher = deny,
+    res <- fetch_current_schedule(source = "auto", cdn_fetcher = deny,
                                   hoopr_loader = loader),
     "falling back to hoopR")
   expect_identical(res$source_used, "hoopR")
@@ -90,7 +90,8 @@ test_that("fallback: CDN success never touches hoopR", {
   ok <- function() list(schedule = cdn,
                         provenance = attr(cdn, "provenance"))
   boom <- function(seasons) stop("hoopR must not be called")
-  res <- fetch_current_schedule(cdn_fetcher = ok, hoopr_loader = boom)
+  res <- fetch_current_schedule(source = "auto", cdn_fetcher = ok,
+                                hoopr_loader = boom)
   expect_identical(res$source_used, "nba_cdn")
   expect_null(res$provenance$fallback_reason)
 })
@@ -101,7 +102,8 @@ test_that("source = 'cdn' fails loudly; both failing reports both", {
                                       cdn_fetcher = deny), "denied")
   boom <- function(seasons) stop("hoopR down")
   expect_warning(
-    expect_error(fetch_current_schedule(cdn_fetcher = deny,
+    expect_error(fetch_current_schedule(source = "auto",
+                                        cdn_fetcher = deny,
                                         hoopr_loader = boom),
                  "Both schedule sources failed"),
     "falling back to hoopR")
@@ -120,4 +122,13 @@ test_that("fallback rows feed compute_travel_features (ESPN-id join)", {
   expect_equal(bos$Rest, 0)
   expect_true(is.na(bos$rest_advantage_days))
   expect_equal(bos$rest_advantage_reason, "opponent_history_missing")
+})
+
+test_that("default source is hoopR and never attempts the CDN", {
+  boom <- function() stop("CDN must not be attempted by default")
+  loader <- function(seasons) hoopr_fixture()
+  res <- suppressMessages(
+    fetch_current_schedule(cdn_fetcher = boom, hoopr_loader = loader))
+  expect_identical(res$source_used, "hoopR")
+  expect_null(res$provenance$fallback_reason)
 })

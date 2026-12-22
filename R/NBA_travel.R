@@ -2,9 +2,10 @@
 #'
 #' Returns per-team travel and schedule metrics. Data sources (approved
 #' 2026-12-11, replacing nbastatR and the Basketball-Reference scrape):
-#' the current season comes from airball's thin NBA CDN fetcher
-#' ([fetch_current_schedule()]: CDN primary, hoopR fallback with a
-#' warning on denial/failure); historical seasons come from hoopR
+#' the current season comes from hoopR by default
+#' ([fetch_current_schedule()]: hoopR primary since the NBA CDN
+#' denied programmatic access on live verification 2026-12-22;
+#' CDN opt-in via `schedule_source`); historical seasons come from hoopR
 #' loaders in Suggests ([load_schedule_history()]). Both game ids are
 #' preserved. See [compute_travel_features()] for definitions.
 #'
@@ -19,8 +20,8 @@
 #'   everywhere (legacy player travel used 450).
 #' @param cache_dir CDN cache directory; see [fetch_nba_schedule_cdn()].
 #' @param crosswalk Optional ESPN<->NBA game-id crosswalk.
-#' @param schedule_source Current-season source: `"auto"` (CDN, then
-#'   hoopR fallback with warning), `"cdn"`, or `"hoopr"`. The source
+#' @param schedule_source Current-season source: `"hoopr"` (default),
+#'   `"auto"` (CDN, then hoopR fallback with warning), or `"cdn"`. The source
 #'   actually used is in `attr(result, "schedule_provenance")`.
 #' @return Data frame, one row per team-game, ascending by team/tip-off.
 #'   `Rest` is calendar days off (B2B = 0, opener = `NA`); unplayed
@@ -39,7 +40,7 @@ nba_travel <- function(start_season = NULL,
                        flight_speed = 550,
                        cache_dir = NULL,
                        crosswalk = NULL,
-                       schedule_source = c("auto", "cdn", "hoopr")) {
+                       schedule_source = c("hoopr", "auto", "cdn")) {
   schedule_source <- match.arg(schedule_source)
   current <- current_season_start_year()
   if (is.null(end_season)) end_season <- current
