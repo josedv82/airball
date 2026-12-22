@@ -5,37 +5,70 @@
 \title{NBA Injury List}
 \usage{
 nba_injuries(
-  start_date = "2017-01-01",
-  end_date = "2018-01-01",
+  start_date = Sys.Date() - 13L,
+  end_date = Sys.Date(),
   player = "",
-  team = ""
+  team = "",
+  source = c("nba", "prosportstransactions"),
+  sample_every = 3L
 )
 }
 \arguments{
-\item{start_date}{Date. Minimum date to query data from. (i.e. 2010-12-03). It defaults to 2017-01-01 if not specified.}
+\item{start_date}{Date or \code{"YYYY-MM-DD"}. First date to sample.
+Defaults to 13 days ago.}
 
-\item{end_date}{Date. Maximum date to query data to. (i.e. 2018-12-14). It defaults to 2018-01-01 if not specified.}
+\item{end_date}{Date or \code{"YYYY-MM-DD"}. Last date to sample.
+Defaults to today.}
 
-\item{player}{Character String. Filter data by a specific player. (i.e. Pau Gasol). Note that if only the last name is indicated (i.e. Gasol) it will return results for all players with the same last name. It defaults to blank if not indicated.}
+\item{player}{Character. Optional player name filter; a partial
+name (for example a surname) matches.}
 
-\item{team}{Character String. The nickname of a unique team to query. (i.e. Lakers). It defaults to blank (all teams) if not indicated.}
+\item{team}{Character. Optional team filter: nickname
+(\code{"Nuggets"}), full name (\code{"Denver Nuggets"}) or tricode
+(\code{"DEN"}). Blank means all teams.}
+
+\item{source}{\code{"nba"} (official injury-report PDFs, default) or
+\code{"prosportstransactions"} (the old transaction scrape).}
+
+\item{sample_every}{Integer. Sample one report every this many
+days across the range (default 3, capped at 21 reports).
+Ignored for the prosportstransactions source.}
 }
 \value{
-A data frame with columns \code{Date} (transaction date),
-\code{Team} (team nickname), \code{Acquired} (player acquired, usually
-return to lineup), \code{Relinquished} (player relinquished, usually
-pulled out of the lineup) and \code{Notes} (short description).
+A tibble with columns \code{Date} (first sampled date the
+player was listed with this reason), \code{Team} (team nickname),
+\code{Acquired} (always \code{NA} for the NBA source; kept for
+compatibility), \code{Relinquished} (player name), \code{Notes}
+(worst status seen and reason), plus \code{Player}, \code{Status},
+\code{Reason}, \code{FirstSeen} and \code{LastSeen}. Attributes:
+\code{source}, \code{sampled_dates}, \code{reports_fetched}. A range with no
+matching records returns an empty tibble with those columns.
+On failure a message explains why and \code{NA} is returned.
 }
 \description{
-Returns a dataframe with injury transactions. This function queries data from \url{https://www.prosportstransactions.com/}
+Injury records from the NBA's official injury reports, archived
+by date as PDFs at
+\url{https://ak-static.cms.nba.com/referee/injury/} (for example
+\code{Injury-Report_2026-11-08_10_30PM.pdf}). Reports are sampled
+across the requested range, so this is a sampled record of who
+was listed, not a daily-complete transaction history: an injury
+that appears and resolves between sampled dates can be missed.
+The sampled dates are returned in the \code{sampled_dates} attribute.
+}
+\details{
+The previous source, prosportstransactions.com, blocks many
+networks outright (HTTP 403 / bot challenge, verified
+2026-12-22), so it is no longer the default. It remains
+available with \code{source = "prosportstransactions"}.
+
+Reading the PDFs needs the \code{pdftools} package (Suggests) or the
+\code{pdftotext} system binary (poppler-utils). If neither is
+available the function messages how to install pdftools and
+returns \code{NA}, as before on failure.
 }
 \examples{
 \dontrun{
-nba_injuries(start_date = "2012-01-01",
-             end_date = "2014-01-01",
-             player = "Pau Gasol",
-            team = "Lakers")
+nba_injuries(start_date = "2026-10-24", end_date = "2026-11-23",
+             team = "DEN")
 }
-
-
 }
