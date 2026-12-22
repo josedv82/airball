@@ -1,7 +1,11 @@
 # airball (development version)
 
-* `nba_injuries()` now reads the NBA's official injury-report PDFs
-  (sampled across the requested range) instead of
+* `nba_injuries()` now has historical access: by default it reads
+  every published official injury report from 2018-19 via hoopR
+  (`load_nba_stats_injury_report`, Suggests), collapsed into injury
+  spells, with an opt-in `cache_dir` for parsed season tables.
+  The NBA's own PDF archive only keeps a rolling ~365 days
+  (verified 2026-12-22), so PDFs are the fallback, instead of
   prosportstransactions.com, which blocks many networks outright
   (HTTP 403 / bot challenge, verified 2026-12-22). The old source
   remains available with `source = "prosportstransactions"`.

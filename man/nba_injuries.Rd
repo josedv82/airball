@@ -9,8 +9,9 @@ nba_injuries(
   end_date = Sys.Date(),
   player = "",
   team = "",
-  source = c("nba", "prosportstransactions"),
-  sample_every = 3L
+  source = c("auto", "hoopr", "nba", "prosportstransactions"),
+  sample_every = 3L,
+  cache_dir = NULL
 )
 }
 \arguments{
@@ -27,8 +28,14 @@ name (for example a surname) matches.}
 (\code{"Nuggets"}), full name (\code{"Denver Nuggets"}) or tricode
 (\code{"DEN"}). Blank means all teams.}
 
-\item{source}{\code{"nba"} (official injury-report PDFs, default) or
+\item{source}{\code{"auto"} (default: hoopR historical reports from
+2018-19, falling back to NBA PDFs), \code{"hoopr"}, \code{"nba"}
+(official PDFs, rolling ~365-day archive) or
 \code{"prosportstransactions"} (the old transaction scrape).}
+
+\item{cache_dir}{Optional directory for parsed season tables
+(\code{.rds}), so repeat historical queries do not refetch.
+PDFs are never stored. \code{NULL} (default) means no cache.}
 
 \item{sample_every}{Integer. Sample one report every this many
 days across the range (default 3, capped at 21 reports).

@@ -43,3 +43,18 @@ test_that("injury team filter resolves nickname/full/tricode", {
   expect_null(.injury_resolve_team(""))
   expect_error(.injury_resolve_team("Sonics"))
 })
+
+test_that("injury spells collapse and split on gaps", {
+  rows <- data.frame(
+    team_full = "Denver Nuggets", player = "Nikola Jokic",
+    status = c("Questionable", "Out", "Out"),
+    reason = "Injury/Illness - Right Elbow Sprain",
+    date = as.Date(c("2026-11-08", "2026-11-09", "2026-12-01")),
+    stringsAsFactors = FALSE)
+  spells <- collapse_injury_spells(rows)
+  expect_equal(nrow(spells), 2L)
+  expect_equal(spells$status[1], "Out")
+  expect_equal(spells$first[1], as.Date("2026-11-08"))
+  expect_equal(.injury_seasons_for_range("2019-01-01", "2020-12-01"),
+               2018:2020)
+})
