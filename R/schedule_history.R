@@ -31,58 +31,22 @@ pick_col <- function(df, aliases, required = TRUE) {
 
 #' Historical team schedule from hoopR, in airball's canonical shape
 #'
-#' @param seasons Season start years, e.g. `2018:2020`.
+#' @param seasons Season *start* years, e.g. `2018:2020` (airball
+#'   convention); converted to hoopR's end-year convention internally
+#'   (hoopR names 2018-19 as 2019). Mapping is shared with the
+#'   current-season fallback reader, so history and fallback rows are
+#'   schema-identical. ESPN `season_type` has no play-in granularity:
+#'   play-in games arrive as `"playoffs"` [VERIFY on first live run].
 #' @param crosswalk Optional data frame mapping ESPN to NBA game ids
 #'   (columns `game_id_espn`, `game_id_nba`; SportsDataverse
 #'   `nba_crosswalk` release). When supplied, both ids are carried.
 #' @export
 load_schedule_history <- function(seasons, crosswalk = NULL) {
   require_hoopr("Historical schedule")
-  raw <- hoopR::load_nba_schedule(seasons = seasons)
-  out <- data.frame(
-    game_id_nba = NA_character_,
-    game_id_espn = as.character(pick_col(raw, c("game_id", "id"))),
-    season = as.character(pick_col(raw, c("season", "season_year"),
-                                   required = FALSE)),
-    season_phase = normalize_phase(pick_col(raw, c("season_type",
-                                                   "season_phase"),
-                                            required = FALSE)),
-    tipoff_utc = as.POSIXct(pick_col(raw, c("game_date_time",
-                                            "game_date_time_utc",
-                                            "start_date")), tz = "UTC"),
-    game_status = NA_integer_,
-    postponed = FALSE,
-    is_neutral_site = as.logical(pick_col(raw, c("neutral_site",
-                                                 "is_neutral_site"),
-                                          required = FALSE)) %in% TRUE,
-    arena_name = as.character(pick_col(raw, c("venue_full_name",
-                                              "venue_name"),
-                                       required = FALSE)),
-    arena_city = as.character(pick_col(raw, c("venue_city", "city"),
-                                       required = FALSE)),
-    arena_state = as.character(pick_col(raw, c("venue_state", "state"),
-                                        required = FALSE)),
-    home_team = as.character(pick_col(raw, c("home_abbreviation",
-                                             "home_team_abbreviation"))),
-    away_team = as.character(pick_col(raw, c("away_abbreviation",
-                                             "away_team_abbreviation"))),
-    home_team_name = as.character(pick_col(raw, c("home_display_name",
-                                                  "home_team_name"),
-                                           required = FALSE)),
-    away_team_name = as.character(pick_col(raw, c("away_display_name",
-                                                  "away_team_name"),
-                                           required = FALSE)),
-    home_score = as.integer(pick_col(raw, c("home_score"),
-                                     required = FALSE)),
-    away_score = as.integer(pick_col(raw, c("away_score"),
-                                     required = FALSE)),
-    stringsAsFactors = FALSE
-  )
-  out <- out[order(out$tipoff_utc), ]
-  rownames(out) <- NULL
-  if (!is.null(crosswalk)) out <- apply_game_id_crosswalk(out, crosswalk)
-  attr(out, "provenance") <- list(source = "hoopR::load_nba_schedule",
-                                  seasons = seasons, games = nrow(out))
+  out <- load_schedule_hoopr(seasons = seasons, crosswalk = crosswalk)
+  prov <- attr(out, "provenance")
+  prov$source <- "hoopR::load_nba_schedule (history)"
+  attr(out, "provenance") <- prov
   out
 }
 
@@ -150,21 +114,5 @@ load_player_game_logs_history <- function(seasons) {
   attr(out, "provenance") <-
     list(source = "hoopR::load_nba_stats_player_game_logs",
          seasons = seasons, rows = nrow(out))
-  out
-}
-
-# hoopR season_type labels -> canonical phases; unknown stays NA
-# (filtered out downstream, never guessed).
-normalize_phase <- function(x) {
-  x <- tolower(as.character(x))
-  out <- rep(NA_character_, length(x))
-  out[grepl("regular", x)] <- "regular"
-  out[grepl("playoff|post", x)] <- "playoffs"
-  out[grepl("play.?in", x)] <- "play_in"
-  out[grepl("pre", x)] <- "preseason"
-  out[x %in% c("regular", "playoffs", "play_in", "preseason",
-               "all_star", "cup_final")] <- x[x %in% c(
-                 "regular", "playoffs", "play_in", "preseason",
-                 "all_star", "cup_final")]
   out
 }

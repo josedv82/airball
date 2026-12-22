@@ -9,11 +9,15 @@
 #' the schema on ingest, and fails loudly (never silently substituting
 #' another source or an older season) on denial or drift.
 #'
-#' NOTE (2026-12-12): live access from the development environment used
-#' to write this code was denied by Akamai ("Access Denied"); the parser
-#' is built and tested against a frozen fixture derived from the
-#' documented schema. First live verification is running
-#' `fetch_nba_schedule_cdn()` once from a normal network.
+#' NOTE (2026-12-12, re-checked 2026-12-13): live access from the
+#' development environment used to write this code was denied by
+#' Akamai ("Access Denied"); the parser is built and tested against a
+#' frozen fixture derived from the documented schema. First live
+#' verification is running `fetch_nba_schedule_cdn()` once from a
+#' normal network. Callers who want resilience should use
+#' [fetch_current_schedule()], which falls back to hoopR (with a
+#' warning) when this fetcher fails; this function itself never
+#' substitutes another source.
 
 cdn_schedule_url <- function() {
   "https://cdn.nba.com/static/json/staticData/scheduleLeagueV2_1.json"
@@ -66,17 +70,20 @@ fetch_nba_schedule_cdn <- function(cache_dir = NULL,
   fail <- function(reason) {
     # Cache whatever came back, with provenance, before failing: a
     # denial page is evidence, and silently dropping it helps nobody.
-    writeLines(body, raw_path, useBytes = TRUE)
+    # It goes to a side file, never over the last good payload.
+    writeLines(body, paste0(raw_path, ".denied"), useBytes = TRUE)
     jsonlite::write_json(c(provenance, list(error = reason)), prov_path,
                          auto_unbox = TRUE, pretty = TRUE)
     stop("NBA CDN schedule fetch failed: ", reason,
          "\n  url: ", url, "\n  http_status: ", status,
          "\n  fetched_at_utc: ", fetched_at,
-         "\n  raw response cached at: ", raw_path,
+         "\n  raw response cached at: ", paste0(raw_path, ".denied"),
          "\n  provenance: ", prov_path,
-         "\nNo fallback source was substituted. If this is an access ",
-         "denial, retry from another network; if the schema drifted, ",
-         "update parse_schedule_cdn() against the cached payload.",
+         "\nNo fallback source was substituted by this function ",
+         "(see fetch_current_schedule() for the hoopR fallback). If ",
+         "this is an access denial, retry from another network; if ",
+         "the schema drifted, update parse_schedule_cdn() against ",
+         "the cached payload.",
          call. = FALSE)
   }
 
@@ -191,11 +198,8 @@ parse_schedule_cdn_list <- function(parsed) {
   }
   if (!length(rows)) stop("schema drift: zero games parsed.", call. = FALSE)
   out <- do.call(rbind, rows)
-  out <- out[order(out$tipoff_utc, out$game_id_nba), ]
-  rownames(out) <- NULL
-  if (anyDuplicated(out$game_id_nba)) {
-    stop("schema drift: duplicated game_id_nba values.", call. = FALSE)
-  }
+  # Shared canonical validation: identical contract to hoopR path.
+  out <- validate_canonical_schedule(out, source = "nba_cdn")
   attr(out, "provenance") <- list(source = "nba_cdn_scheduleLeagueV2",
                                   season = season_year,
                                   games = nrow(out))

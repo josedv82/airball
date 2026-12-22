@@ -4,7 +4,18 @@
 #' 2026-12-11). Coordinates are arena locations, not city centroids.
 #' Arena naming rights change; the name/city reported by the schedule
 #' source is preserved on each game row and this table is used for
-#' coordinates and the IANA time zone only.
+#' coordinates, the IANA time zone and venue elevation.
+#'
+#' `venue_elevation_m` values are rounded city/arena elevations and are
+#' PROVISIONAL (venue_table_version says so). Arena names were checked
+#' against the current-arena list on 2026-12-13 (Philadelphia:
+#' Xfinity Mobile Arena since Aug 2025; Phoenix: Mortgage Matchup
+#' Center since Oct 2025; the other 28 names matched). Elevations are
+#' good enough for the >= 1500 m high-altitude flag:
+#' Denver (~1609 m) is the only home venue above it and Salt Lake City
+#' (~1288 m) is clearly below it, so no classification sits near the
+#' threshold. Raw metres should not be quoted to metre precision until
+#' the spot-check lands.
 #'
 #' @return A data frame, one row per team, with attribute
 #'   `venue_table_version`.
@@ -33,8 +44,8 @@ nba_venues <- function() {
                    "Gainbridge Fieldhouse","Intuit Dome","Crypto.com Arena",
                    "FedExForum","Kaseya Center","Fiserv Forum","Target Center",
                    "Smoothie King Center","Madison Square Garden",
-                   "Paycom Center","Kia Center","Wells Fargo Center",
-                   "PHX Arena","Moda Center","Golden 1 Center",
+                   "Paycom Center","Kia Center","Xfinity Mobile Arena",
+                   "Mortgage Matchup Center","Moda Center","Golden 1 Center",
                    "Frost Bank Center","Scotiabank Arena","Delta Center",
                    "Capital One Arena"),
     venue_city = c("Atlanta","Boston","Brooklyn","Charlotte","Chicago",
@@ -54,6 +65,9 @@ nba_venues <- function() {
                   -118.3430,-118.2673,-90.0505,-80.1870,-87.9172,-93.2760,
                   -90.0821,-73.9934,-97.5151,-81.3839,-75.1720,-112.0712,
                   -122.6668,-121.4997,-98.4375,-79.3791,-111.9011,-77.0209),
+    venue_elevation_m = c(321, 6, 10, 230, 181, 199, 131, 1609, 190,
+                          5, 15, 218, 38, 71, 100, 2, 188, 264, 1, 10,
+                          360, 34, 12, 331, 15, 9, 198, 76, 1288, 15),
     venue_tz = c("America/New_York","America/New_York","America/New_York",
                  "America/New_York","America/Chicago","America/New_York",
                  "America/Chicago","America/Denver","America/New_York",
@@ -67,7 +81,7 @@ nba_venues <- function() {
                  "America/Denver","America/New_York"),
     stringsAsFactors = FALSE
   )
-  attr(venues, "venue_table_version") <- "2026.1-provisional"
+  attr(venues, "venue_table_version") <- "2026.2-provisional"
   venues
 }
 

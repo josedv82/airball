@@ -7,7 +7,8 @@ Description: Schedule, travel and recovery-load metrics for NBA teams:
     venue-to-venue travel distance, DST-aware time-zone shift, rest
     days and hours, and schedule density. The current season is read
     by a thin fetcher for the NBA CDN schedule (official game ids,
-    UTC tip-off times, arena); historical seasons and player game
+    UTC tip-off times, arena), falling back to hoopR with a warning
+    if the CDN denies access; historical seasons and player game
     logs come from hoopR loaders (Suggests only). Both NBA and ESPN
     game ids are preserved. Previously depended on nbastatR (no
     longer maintained) and a Basketball-Reference scrape; both were

@@ -3,7 +3,8 @@
 #' Returns per-team travel and schedule metrics. Data sources (approved
 #' 2026-12-11, replacing nbastatR and the Basketball-Reference scrape):
 #' the current season comes from airball's thin NBA CDN fetcher
-#' ([fetch_nba_schedule_cdn()]); historical seasons come from hoopR
+#' ([fetch_current_schedule()]: CDN primary, hoopR fallback with a
+#' warning on denial/failure); historical seasons come from hoopR
 #' loaders in Suggests ([load_schedule_history()]). Both game ids are
 #' preserved. See [compute_travel_features()] for definitions.
 #'
@@ -17,7 +18,10 @@
 #' @param flight_speed Assumed cruising speed, mph. Default 550
 #'   everywhere (legacy player travel used 450).
 #' @param cache_dir CDN cache directory; see [fetch_nba_schedule_cdn()].
-#' @param crosswalk Optional ESPN<->NBA game-id crosswalk for history.
+#' @param crosswalk Optional ESPN<->NBA game-id crosswalk.
+#' @param schedule_source Current-season source: `"auto"` (CDN, then
+#'   hoopR fallback with warning), `"cdn"`, or `"hoopr"`. The source
+#'   actually used is in `attr(result, "schedule_provenance")`.
 #' @return Data frame, one row per team-game, ascending by team/tip-off.
 #'   `Rest` is calendar days off (B2B = 0, opener = `NA`); unplayed
 #'   games have `W/L = NA`. No sentinel values.
@@ -34,7 +38,9 @@ nba_travel <- function(start_season = NULL,
                        phase = c("RS", "PO"),
                        flight_speed = 550,
                        cache_dir = NULL,
-                       crosswalk = NULL) {
+                       crosswalk = NULL,
+                       schedule_source = c("auto", "cdn", "hoopr")) {
+  schedule_source <- match.arg(schedule_source)
   current <- current_season_start_year()
   if (is.null(end_season)) end_season <- current
   if (is.null(start_season)) start_season <- end_season
@@ -43,17 +49,19 @@ nba_travel <- function(start_season = NULL,
   }
 
   schedules <- list()
+  provenance <- list()
   if (start_season < current) {
     hist_years <- start_season:min(end_season, current - 1L)
     schedules$history <- load_schedule_history(hist_years,
                                                crosswalk = crosswalk)
+    provenance$history <- attr(schedules$history, "provenance")
   }
   if (end_season >= current) {
-    fetched <- fetch_nba_schedule_cdn(cache_dir = cache_dir)
-    schedules$cdn <- fetched$schedule
-    if (!is.null(crosswalk)) {
-      schedules$cdn <- apply_game_id_crosswalk(schedules$cdn, crosswalk)
-    }
+    fetched <- fetch_current_schedule(source = schedule_source,
+                                      cache_dir = cache_dir,
+                                      crosswalk = crosswalk)
+    schedules$current <- fetched$schedule
+    provenance$current <- fetched$provenance
   }
   games <- do.call(rbind, schedules)
   games <- games[phase_label(games$season_phase) %in% phase, ]
@@ -72,6 +80,7 @@ nba_travel <- function(start_season = NULL,
     }
   }
   rownames(out) <- NULL
+  attr(out, "schedule_provenance") <- provenance
   out
 }
 

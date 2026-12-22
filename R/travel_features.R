@@ -12,6 +12,24 @@
 #' the signed UTC-offset change evaluated at each tip-off instant
 #' (DST-aware).
 #'
+#' Contract B fields are emitted here, in the engine, not derived by
+#' presentation clients: `rest_advantage_days` / `_hours`,
+#' `travel_advantage_km`, `tz_advantage_hours` (opponent-relative;
+#' `NA` + `rest_advantage_reason = "opponent_history_missing"` when
+#' either side has no previous game), density counts
+#' (`games_in_prev_7d_incl`, `_14d_incl`, `games_in_next_7d_incl`,
+#' `_14d_incl`, `back_to_backs_in_prev_14d`, `is_back_to_back`,
+#' `is_three_in_four`, `is_four_in_six`), cumulative travel
+#' (`cumulative_travel_km_7d` / `_14d`; `NA` when a leg inside the
+#' window is missing, never a partial sum), and altitude
+#' (`venue_elevation_m`, `elevation_change_m`,
+#' `is_high_altitude_venue` at the >= 1500 m convention, feature
+#' dictionary 5.7; neutral sites not in the venue table get `NA`,
+#' never the home arena's elevation). Density windows are venue-local
+#' calendar days, trailing window [date-(N-1), date] including this
+#' game (feature dictionary 5.6), grouped by team and season to match
+#' `Rest`.
+#'
 #' @param games Canonical schedule data frame.
 #' @param flight_speed Assumed cruising speed, mph (flight-time proxy).
 #' @param return_home If the gap between consecutive away games is at
@@ -44,7 +62,8 @@ compute_travel_features <- function(games, flight_speed = 550,
     if (!neutral) {
       return(list(name = home_v$venue_name, city = home_v$venue_city,
                   lat = home_v$latitude, lon = home_v$longitude,
-                  tz = home_v$venue_tz, neutral = FALSE))
+                  tz = home_v$venue_tz, elev = home_v$venue_elevation_m,
+                  neutral = FALSE))
     }
     # Neutral site: use the actual venue if its city is in the table,
     # otherwise coordinates/tz are NA (never the home arena's).
@@ -52,11 +71,11 @@ compute_travel_features <- function(games, flight_speed = 550,
     if (nrow(hit) == 1L) {
       list(name = g$arena_name %||% hit$venue_name, city = arena_city,
            lat = hit$latitude, lon = hit$longitude, tz = hit$venue_tz,
-           neutral = TRUE)
+           elev = hit$venue_elevation_m, neutral = TRUE)
     } else {
       list(name = if ("arena_name" %in% names(g)) g$arena_name else NA,
            city = arena_city, lat = NA_real_, lon = NA_real_,
-           tz = NA_character_, neutral = TRUE)
+           tz = NA_character_, elev = NA_real_, neutral = TRUE)
     }
   }
 
@@ -73,6 +92,11 @@ compute_travel_features <- function(games, flight_speed = 550,
       score_against <- if (side == "home") g$away_score else g$home_score
       rows[[length(rows) + 1L]] <- data.frame(
         game_id_nba = g$game_id_nba, game_id_espn = g$game_id_espn,
+        # Stable join key whichever id namespace the source supplied
+        # (hoopR fallback rows may have game_id_nba = NA). Internal;
+        # dropped before return.
+        game_key = if (!is.na(g$game_id_nba)) paste0("nba:", g$game_id_nba)
+                   else paste0("espn:", g$game_id_espn),
         Season = g$season, Phase = phase_label(g$season_phase),
         season_phase = g$season_phase,
         Date = as.Date(g$tipoff_utc,
@@ -86,6 +110,7 @@ compute_travel_features <- function(games, flight_speed = 550,
                 else if (score_for > score_against) "W" else "L",
         City = v$city, Venue = v$name,
         Latitude = v$lat, Longitude = v$lon, TZ = v$tz,
+        venue_elevation_m = v$elev,
         home_latitude = team_v$latitude, home_longitude = team_v$longitude,
         check.names = FALSE, stringsAsFactors = FALSE
       )
@@ -140,6 +165,69 @@ compute_travel_features <- function(games, flight_speed = 550,
     out$rest_reason[idx[1]] <- "no_previous_game"
   }
 
+  ## ---- Contract B: density, cumulative travel, altitude ----
+  out$is_back_to_back <- !is.na(out$Rest) & out$Rest == 0
+  out$is_high_altitude_venue <- ifelse(is.na(out$venue_elevation_m), NA,
+                                       out$venue_elevation_m >= 1500)
+  out$elevation_change_m <- NA_real_
+  out$games_in_prev_7d_incl <- NA_integer_
+  out$games_in_prev_14d_incl <- NA_integer_
+  out$games_in_next_7d_incl <- NA_integer_
+  out$games_in_next_14d_incl <- NA_integer_
+  out$back_to_backs_in_prev_14d <- NA_integer_
+  out$is_three_in_four <- FALSE
+  out$is_four_in_six <- FALSE
+  out$cumulative_travel_km_7d <- NA_real_
+  out$cumulative_travel_km_14d <- NA_real_
+  for (idx in split(seq_len(nrow(out)),
+                    list(out$team_tricode, out$Season), drop = TRUE)) {
+    d <- out$Date[idx]  # ascending: out is sorted by team, tip-off
+    for (k in seq_along(idx)) {
+      prev7 <- d >= d[k] - 6 & d <= d[k]
+      prev14 <- d >= d[k] - 13 & d <= d[k]
+      out$games_in_prev_7d_incl[idx[k]] <- sum(prev7)
+      out$games_in_prev_14d_incl[idx[k]] <- sum(prev14)
+      out$games_in_next_7d_incl[idx[k]] <- sum(d >= d[k] & d <= d[k] + 6)
+      out$games_in_next_14d_incl[idx[k]] <- sum(d >= d[k] & d <= d[k] + 13)
+      out$back_to_backs_in_prev_14d[idx[k]] <-
+        sum(out$is_back_to_back[idx[prev14]])
+      out$is_three_in_four[idx[k]] <- sum(d >= d[k] - 3 & d <= d[k]) >= 3
+      out$is_four_in_six[idx[k]] <- sum(d >= d[k] - 5 & d <= d[k]) >= 4
+      # Cumulative travel: NA if any leg in window is missing (e.g.
+      # opener or unknown neutral venue); never a partial sum. The
+      # opener's own leg is NA by definition, so windows containing it
+      # are NA until it falls out of the window.
+      legs7 <- out$Distance_km[idx[prev7]]
+      legs14 <- out$Distance_km[idx[prev14]]
+      if (!anyNA(legs7)) out$cumulative_travel_km_7d[idx[k]] <- sum(legs7)
+      if (!anyNA(legs14)) out$cumulative_travel_km_14d[idx[k]] <- sum(legs14)
+      if (k > 1L) {
+        out$elevation_change_m[idx[k]] <-
+          out$venue_elevation_m[idx[k]] - out$venue_elevation_m[idx[k - 1L]]
+      }
+    }
+  }
+
+  ## ---- Contract B: opponent-relative advantages ----
+  # Join each row to the opponent's row for the same game. The two rows
+  # are exact negatives. Missing opponent history => NA + reason.
+  opp_key <- paste(out$game_key, out$opponent_tricode)
+  self_key <- paste(out$game_key, out$team_tricode)
+  opp_row <- match(opp_key, self_key)
+  opp_rest <- out$Rest[opp_row]
+  opp_hours <- out$hours_since_prev_tipoff[opp_row]
+  opp_dist <- out$Distance_km[opp_row]
+  opp_shift <- out$`Shift (hrs)`[opp_row]
+  out$opponent_rest_days <- opp_rest
+  out$rest_advantage_days <- out$Rest - opp_rest
+  out$rest_advantage_hours <- out$hours_since_prev_tipoff - opp_hours
+  # Positive = team travelled less / shifted less (advantaged).
+  out$travel_advantage_km <- opp_dist - out$Distance_km
+  out$tz_advantage_hours <- abs(opp_shift) - abs(out$`Shift (hrs)`)
+  out$rest_advantage_reason <- ifelse(
+    is.na(out$rest_advantage_days), "opponent_history_missing",
+    NA_character_)
+
   out$Distance <- round(out$Distance_km * 0.621371)  # legacy miles
   out$Distance_direct <- round(out$Distance_direct_km * 0.621371)
   out$`Direction (E/W)` <- ifelse(is.na(out$`Shift (hrs)`), NA_character_,
@@ -155,6 +243,7 @@ compute_travel_features <- function(games, flight_speed = 550,
   out$d.Longitude <- ave(out$Longitude, out$team_tricode, out$Season,
                          FUN = function(x) c(NA, head(x, -1)))
   out$home_latitude <- NULL; out$home_longitude <- NULL
+  out$game_key <- NULL
   attr(out, "venue_table_version") <- attr(venues, "venue_table_version")
   out
 }
