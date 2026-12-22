@@ -19,20 +19,6 @@ team, every game.
 > that turns them into a one-page report per team. Use this package
 > when you want the raw tables and your own analysis.
 
-## Why I built it
-
-Everyone in performance talks about fixture congestion. Fewer people
-can tell you, for a specific game, how far the team flew to get
-there, how many time zones they crossed, how many days off they had,
-and whether tonight's opponent had it easier. I got tired of
-rebuilding that table by hand for every project, slightly differently
-each time, so I built it once, properly.
-
-airball computes those metrics from public schedule data, at team and
-player level. The definitions are written down, they don't change
-between projects, and every result says where the data came from.
-That last part matters more than it sounds.
-
 ## Installation
 
 Not on CRAN. Install the development version from GitHub:
