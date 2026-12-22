@@ -1,6 +1,6 @@
 Package: airball
 Title: Schedule & Travel Related Metrics in Basketball
-Version: 1.1.0
+Version: 2.0.0
 Authors@R: person(given = "Jose", family = "Fernandez", role = c("aut", "cre"), email = "40781886+josedv82@users.noreply.github.com")
 Maintainer: Jose Fernandez <40781886+josedv82@users.noreply.github.com>
 Description: Schedule, travel and recovery-load metrics for NBA teams:
@@ -12,7 +12,7 @@ Description: Schedule, travel and recovery-load metrics for NBA teams:
     Historical seasons and player game logs also come from hoopR.
     Both NBA and ESPN game ids are preserved. Previously depended
     on nbastatR (no longer maintained) and a Basketball-Reference
-    scrape; both were removed in 1.1.0.
+    scrape; both were removed in 2.0.0.
 License: MIT + file LICENSE
 Encoding: UTF-8
 LazyData: true
@@ -33,6 +33,6 @@ Suggests:
     testthat (>= 3.0.0)
 Config/testthat/edition: 3
 Roxygen: list(markdown = TRUE)
-RoxygenNote: 7.3.3
+RoxygenNote: 7.1.1
 URL: https://github.com/josedv82/airball
 BugReports: https://github.com/josedv82/airball/issues

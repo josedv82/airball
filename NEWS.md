@@ -1,4 +1,4 @@
-# airball 1.1.0 (unreleased, prepared 2026-12-12)
+# airball 2.0.0 (2026-12-22)
 
 ## Breaking changes
 
