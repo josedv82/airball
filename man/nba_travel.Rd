@@ -5,62 +5,59 @@
 \title{NBA Travel & Schedule related Metrics}
 \usage{
 nba_travel(
-  start_season = 2018,
-  end_season = 2020,
+  start_season = NULL,
+  end_season = NULL,
   team = NULL,
   return_home = 20,
   phase = c("RS", "PO"),
-  flight_speed = 550
+  flight_speed = 550,
+  cache_dir = NULL,
+  crosswalk = NULL,
+  schedule_source = c("hoopr", "auto", "cdn")
 )
 }
 \arguments{
-\item{start_season}{Numeric. The year of the first season users wish to explore (i.e. 2018)}
+\item{start_season}{First season start year (e.g. 2018 for 2018-19).}
 
-\item{end_season}{Numeric. The year of the final season users wisth to explore (i.e. 2020)}
+\item{end_season}{Last season start year. Defaults to the current
+season.}
 
-\item{team}{Character String. The name of the team to be explored. If empty it defaults to all teams within the selected seasons.}
+\item{team}{Team name(s) or tricode(s); \code{NULL} (default) = all teams.}
 
-\item{return_home}{Numeric. Users can set the number of days after which the team will return home between consecutive road games. It defaults to 20 if not indicated.}
+\item{return_home}{Rest-day gap after which an away-to-away leg is
+modelled via home. Default 20.}
 
-\item{phase}{Character String. The phase of the season users wish to download. RS for Regular Season and PO for Playoffs. It defauls to both if not indicated.}
+\item{phase}{Season phases to keep: any of "RS", "PO", "PI", "PS".}
 
-\item{flight_speed}{Numeric. Average cruising speed (in mph) for commercial flights. Used to adjust flight time estimation.}
+\item{flight_speed}{Assumed cruising speed, mph. Default 550
+everywhere (legacy player travel used 450).}
+
+\item{cache_dir}{CDN cache directory; see \code{\link[=fetch_nba_schedule_cdn]{fetch_nba_schedule_cdn()}}.}
+
+\item{crosswalk}{Optional ESPN<->NBA game-id crosswalk.}
+
+\item{schedule_source}{Current-season source: \code{"hoopr"} (default),
+\code{"auto"} (CDN, then hoopR fallback with warning), or \code{"cdn"}. The source
+actually used is in \code{attr(result, "schedule_provenance")}.}
 }
 \value{
-A data frame with the following columns:
- \describe{
-         \item{Season}{A chracter string. The season(s) downloaded.}
-         \item{Month}{A character String. The month of the season.}
-         \item{Week}{Numeric. The week of the year.}
-         \item{Date}{Date object. The date of the game.}
-         \item{Team}{A character String. The name of the team.}
-         \item{Opponent}{A character String. The name of the opponent.}
-         \item{Location}{A character string. Location of the game. (Home or Away)}
-         \item{`W/L`}{A character string. Outcome of the game. (W or L)}
-         \item{City}{A character String. The name of the city in which the game is played.}
-         \item{Distance}{Numeric. Estimated distance travelled (in miles) prior to a game.}
-         \item{Route}{A character String. The route travelled for each game. If no travel involved it defaults to "No Travel".}
-         \item{Rest}{Numeric. The number of days between games. It defaults to 15 for the first game for each team. If the team is making a "return_home" trip it will default to NA.}
-         \item{TZ}{A character string. The time zone where the game is played.}
-         \item{`Shift (hrs)`}{Numeric. The time zoen change in hours.}
-         \item{`Flight Time`}{A character string. Aproximate duration of the flight for a given trip.}
-         \item{`Direction (E/W)`}{A character string. Travel direction for trips involving zone changes.}
-         \item{`Return Home`}{A character string. If yes, team is making a "return_home" trip.}
-         \item{Latitude}{Numeric. Latitude of the origin location.}
-         \item{Longitude}{Numeric. Longitude of the origin location.}
-         \item{d.Latitude}{Numeric. Latitude of the destication location.}
-         \item{d.Longitude}{Numeric. Longitude of the destination location.}
-    }
+Data frame, one row per team-game, ascending by team/tip-off.
+\code{Rest} is calendar days off (B2B = 0, opener = \code{NA}); unplayed
+games have \code{W/L = NA}. No sentinel values.
 }
 \description{
-Returns a dataframe with computed travel and schedule metrics for NBA teams. It requires the game_logs() function from on the nbastatR package written by Bresler, A (2020) <https://github.com/abresler/nbastatR> to query season schedule information that is needed to calculate travel metrics.
+Returns per-team travel and schedule metrics. Data sources (approved
+2026-12-11, replacing nbastatR and the Basketball-Reference scrape):
+the current season comes from hoopR by default
+(\code{\link[=fetch_current_schedule]{fetch_current_schedule()}}: hoopR primary since the NBA CDN
+denied programmatic access on live verification 2026-12-22;
+CDN opt-in via \code{schedule_source}); historical seasons come from hoopR
+loaders in Suggests (\code{\link[=load_schedule_history]{load_schedule_history()}}). Both game ids are
+preserved. See \code{\link[=compute_travel_features]{compute_travel_features()}} for definitions.
 }
 \examples{
-nba_travel(start_season = 2017,
-           end_season = 2020,
-           team = c("Los Angeles Lakers", "Boston Celtics"),
-           return_home = 3,
-           phase = "RS",
-           flight_speed = 550)
-
+\dontrun{
+nba_travel(team = "Los Angeles Lakers")
+nba_travel(start_season = 2018, end_season = 2020, phase = "RS")
+}
 }

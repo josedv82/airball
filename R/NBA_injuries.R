@@ -7,23 +7,19 @@
 #' @param player Character String. Filter data by a specific player. (i.e. Pau Gasol). Note that if only the last name is indicated (i.e. Gasol) it will return results for all players with the same last name. It defaults to blank if not indicated.
 #' @param team Character String. The nickname of a unique team to query. (i.e. Lakers). It defaults to blank (all teams) if not indicated.
 #'
-#' @return A data frame with the following columns:
-#'  \describe{
-#'          \item{Date}{A date. The date of the transaction.}
-#'          \item{Team}{A character String. The nickname of the team where the transaction occurred.}
-#'          \item{Acquired}{A character String. The name of the player involved in the transaction. Usually return to lineup.}
-#'          \item{Relinquished}{A character String. The name of the player involved in the transaction. Usually pulled out of the lineup.}
-#'          \item{Notes}{A character String. A short description about the transaction.}
-#'
-#'     }
-#'
+#' @return A data frame with columns `Date` (transaction date),
+#'   `Team` (team nickname), `Acquired` (player acquired, usually
+#'   return to lineup), `Relinquished` (player relinquished, usually
+#'   pulled out of the lineup) and `Notes` (short description).
 #'
 #' @export
 #' @examples
+#' \dontrun{
 #' nba_injuries(start_date = "2012-01-01",
 #'              end_date = "2014-01-01",
 #'              player = "Pau Gasol",
 #'             team = "Lakers")
+#' }
 #'
 #'
 

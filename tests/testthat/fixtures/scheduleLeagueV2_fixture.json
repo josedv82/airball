@@ -1,0 +1,230 @@
+{
+ "leagueSchedule": {
+  "seasonYear": "2026-27",
+  "leagueId": "00",
+  "gameDates": [
+   {
+    "gameDate": "2026-10-21",
+    "games": [
+     {
+      "gameId": "0022600001",
+      "gameCode": "",
+      "gameStatus": 3,
+      "gameStatusText": "",
+      "gameDateTimeUTC": "2026-10-21T00:00:00Z",
+      "arenaName": "Madison Square Garden",
+      "arenaCity": "New York",
+      "arenaState": "NY",
+      "postponedStatus": "N",
+      "isNeutral": false,
+      "homeTeam": {
+       "teamId": 0,
+       "teamName": "Knicks",
+       "teamCity": "New York",
+       "teamTricode": "NYK",
+       "wins": 0,
+       "losses": 0,
+       "score": 110,
+       "seed": null
+      },
+      "awayTeam": {
+       "teamId": 0,
+       "teamName": "Celtics",
+       "teamCity": "Boston",
+       "teamTricode": "BOS",
+       "wins": 0,
+       "losses": 0,
+       "score": 105,
+       "seed": null
+      }
+     }
+    ]
+   },
+   {
+    "gameDate": "2026-10-22",
+    "games": [
+     {
+      "gameId": "0022600010",
+      "gameCode": "",
+      "gameStatus": 1,
+      "gameStatusText": "",
+      "gameDateTimeUTC": "2026-10-22T00:30:00Z",
+      "arenaName": "TD Garden",
+      "arenaCity": "Boston",
+      "arenaState": "MA",
+      "postponedStatus": "N",
+      "isNeutral": false,
+      "homeTeam": {
+       "teamId": 0,
+       "teamName": "Celtics",
+       "teamCity": "Boston",
+       "teamTricode": "BOS",
+       "wins": 0,
+       "losses": 0,
+       "score": 0,
+       "seed": null
+      },
+      "awayTeam": {
+       "teamId": 0,
+       "teamName": "Heat",
+       "teamCity": "Miami",
+       "teamTricode": "MIA",
+       "wins": 0,
+       "losses": 0,
+       "score": 0,
+       "seed": null
+      }
+     }
+    ]
+   },
+   {
+    "gameDate": "2026-10-25",
+    "games": [
+     {
+      "gameId": "0022600020",
+      "gameCode": "",
+      "gameStatus": 1,
+      "gameStatusText": "",
+      "gameDateTimeUTC": "2026-10-25T01:00:00Z",
+      "arenaName": "Ball Arena",
+      "arenaCity": "Denver",
+      "arenaState": "CO",
+      "postponedStatus": "N",
+      "isNeutral": false,
+      "homeTeam": {
+       "teamId": 0,
+       "teamName": "Nuggets",
+       "teamCity": "Denver",
+       "teamTricode": "DEN",
+       "wins": 0,
+       "losses": 0,
+       "score": 0,
+       "seed": null
+      },
+      "awayTeam": {
+       "teamId": 0,
+       "teamName": "Celtics",
+       "teamCity": "Boston",
+       "teamTricode": "BOS",
+       "wins": 0,
+       "losses": 0,
+       "score": 0,
+       "seed": null
+      }
+     }
+    ]
+   },
+   {
+    "gameDate": "2026-10-26",
+    "games": [
+     {
+      "gameId": "0022600025",
+      "gameCode": "",
+      "gameStatus": 1,
+      "gameStatusText": "",
+      "gameDateTimeUTC": "2026-10-26T02:00:00Z",
+      "arenaName": "PHX Arena",
+      "arenaCity": "Phoenix",
+      "arenaState": "AZ",
+      "postponedStatus": "N",
+      "isNeutral": false,
+      "homeTeam": {
+       "teamId": 0,
+       "teamName": "Suns",
+       "teamCity": "Phoenix",
+       "teamTricode": "PHX",
+       "wins": 0,
+       "losses": 0,
+       "score": 0,
+       "seed": null
+      },
+      "awayTeam": {
+       "teamId": 0,
+       "teamName": "Celtics",
+       "teamCity": "Boston",
+       "teamTricode": "BOS",
+       "wins": 0,
+       "losses": 0,
+       "score": 0,
+       "seed": null
+      }
+     }
+    ]
+   },
+   {
+    "gameDate": "2026-11-05",
+    "games": [
+     {
+      "gameId": "0022600030",
+      "gameCode": "",
+      "gameStatus": 1,
+      "gameStatusText": "",
+      "gameDateTimeUTC": "2026-11-05T02:00:00Z",
+      "arenaName": "Arena CDMX",
+      "arenaCity": "Mexico City",
+      "arenaState": "",
+      "postponedStatus": "N",
+      "isNeutral": true,
+      "homeTeam": {
+       "teamId": 0,
+       "teamName": "Nuggets",
+       "teamCity": "Denver",
+       "teamTricode": "DEN",
+       "wins": 0,
+       "losses": 0,
+       "score": 0,
+       "seed": null
+      },
+      "awayTeam": {
+       "teamId": 0,
+       "teamName": "Celtics",
+       "teamCity": "Boston",
+       "teamTricode": "BOS",
+       "wins": 0,
+       "losses": 0,
+       "score": 0,
+       "seed": null
+      }
+     }
+    ]
+   },
+   {
+    "gameDate": "2027-04-18",
+    "games": [
+     {
+      "gameId": "0042600101",
+      "gameCode": "",
+      "gameStatus": 1,
+      "gameStatusText": "",
+      "gameDateTimeUTC": "2027-04-18T17:00:00Z",
+      "arenaName": "TD Garden",
+      "arenaCity": "Boston",
+      "arenaState": "MA",
+      "postponedStatus": "N",
+      "isNeutral": false,
+      "homeTeam": {
+       "teamId": 0,
+       "teamName": "Celtics",
+       "teamCity": "Boston",
+       "teamTricode": "BOS",
+       "wins": 0,
+       "losses": 0,
+       "score": 0,
+       "seed": null
+      },
+      "awayTeam": {
+       "teamId": 0,
+       "teamName": "Heat",
+       "teamCity": "Miami",
+       "teamTricode": "MIA",
+       "wins": 0,
+       "losses": 0,
+       "score": 0,
+       "seed": null
+      }
+     }
+    ]
+   }
+  ]
+ }
+}
