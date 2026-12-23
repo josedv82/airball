@@ -230,7 +230,7 @@ nba_injuries <- function(start_date = Sys.Date() - 13L,
       message("nba_injuries: ", conditionMessage(hist))
       return(NA)
     }
-    airball_progress("hoopR injury history unavailable (",
+    airball_progress("injury history unavailable (",
                      conditionMessage(hist),
                      "); falling back to NBA report PDFs")
   }
@@ -483,10 +483,11 @@ nba_injuries <- function(start_date = Sys.Date() - 13L,
   result
 }
 
-# --- Historical: hoopR official injury reports ------------------
-# hoopR::load_nba_stats_injury_report() publishes every entry of
+# --- Historical: official injury reports, direct asset --------
+# The sportsdataverse-data injury_report release publishes every
+# entry of
 # the league's official game-day injury reports from 2018-19
-# (seasons = start year), one row per player per game per report
+# one row per player per game per report
 # version. That is the historical record: the NBA's own PDF
 # archive only keeps a rolling ~365 days (verified 2026-12-22:
 # 2025-12-22 present, 2025-12-21 gone). Rows are collapsed into
@@ -533,16 +534,6 @@ collapse_injury_spells <- function(rows) {
     stop("start_date/end_date must be valid dates with ",
          "end_date >= start_date.", call. = FALSE)
   }
-  if (!requireNamespace("hoopR", quietly = TRUE)) {
-    stop("hoopR (Suggests) is needed for historical injuries; ",
-         "install.packages(\"hoopR\") or use source = \"nba\".",
-         call. = FALSE)
-  }
-  if (!"load_nba_stats_injury_report" %in%
-      getExportedNames("hoopR")) {
-    stop("Installed hoopR has no load_nba_stats_injury_report(); ",
-         "update hoopR for historical injuries.", call. = FALSE)
-  }
   team_full <- .injury_resolve_team(team)
   seasons <- .injury_seasons_for_range(start_date, end_date)
   if (max(seasons) < 2018L) {
@@ -568,9 +559,24 @@ collapse_injury_spells <- function(rows) {
       }
     }
     if (is.null(frame)) {
+      # Asset is named by season END year (2019 = 2018-19);
+      # hoopR 3.1.0 does not export its loader, so fetch directly.
+      url <- sprintf(paste0("https://github.com/sportsdataverse/",
+        "sportsdataverse-data/releases/download/",
+        "nba_stats_injury_report/injury_report_%d.rds"), s + 1L)
+      tmp <- tempfile(fileext = ".rds")
       frame <- with_airball_progress(
-        sprintf("loading injury history %d-%d via hoopR", s, s + 1),
-        hoopR::load_nba_stats_injury_report(seasons = s))
+        sprintf("loading injury history %d-%d", s, s + 1), {
+          status <- utils::download.file(url, tmp, quiet = TRUE,
+                                         mode = "wb")
+          if (!identical(status, 0L) || !file.exists(tmp) ||
+              file.size(tmp) == 0) {
+            stop("Could not download injury history from ", url,
+                 call. = FALSE)
+          }
+          readRDS(tmp)
+        })
+      unlink(tmp)
       frame <- as.data.frame(frame)
       if (!is.null(cache_file)) saveRDS(frame, cache_file)
     }
@@ -580,7 +586,7 @@ collapse_injury_spells <- function(rows) {
   needed <- c("game_date", "team", "report_player_name",
               "current_status", "reason")
   if (!all(needed %in% names(raw))) {
-    stop("hoopR injury report schema changed; missing: ",
+    stop("Injury report schema changed; missing: ",
          paste(setdiff(needed, names(raw)), collapse = ", "),
          call. = FALSE)
   }
@@ -589,9 +595,16 @@ collapse_injury_spells <- function(rows) {
     player = .injury_flip_name(raw$report_player_name),
     status = raw$current_status, reason = raw$reason,
     stringsAsFactors = FALSE)
+  # Release asset: category carries Injury/Illness, reason is
+  # free text ("Ankle injury - left"). Older extracts put the
+  # category inside reason; accept either.
+  is_injury <- if ("category" %in% names(raw)) {
+    !is.na(raw$category) & raw$category == "Injury/Illness"
+  } else {
+    grepl("Injury/Illness|Return to Competition", rows$reason)
+  }
   rows <- rows[!is.na(rows$date) & !is.na(rows$player) &
-                 grepl("Injury/Illness|Return to Competition",
-                       rows$reason) &
+                 is_injury &
                  rows$date >= start_date & rows$date <= end_date, ]
   if (!is.null(team_full)) {
     rows <- rows[rows$team_full == team_full, ]
@@ -624,7 +637,7 @@ collapse_injury_spells <- function(rows) {
   rownames(data) <- NULL
   out <- dplyr::as_tibble(data)
   attr(out, "source") <-
-    "NBA official injury reports via hoopR (2018-19 onwards)"
+    "NBA official injury reports, sportsdataverse-data release (2018-19 onwards)"
   attr(out, "coverage") <- list(
     from = start_date, to = end_date, seasons = seasons,
     report_rows = nrow(rows),
