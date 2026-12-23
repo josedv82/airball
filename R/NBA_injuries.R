@@ -1,59 +1,63 @@
 #' NBA Injury List
 #'
-#' Injury records from the NBA's official injury reports, archived
-#' by date as PDFs at
-#' <https://ak-static.cms.nba.com/referee/injury/> (for example
-#' `Injury-Report_2026-11-08_10_30PM.pdf`). Reports are sampled
-#' across the requested range, so this is a sampled record of who
-#' was listed, not a daily-complete transaction history: an injury
-#' that appears and resolves between sampled dates can be missed.
-#' The sampled dates are returned in the `sampled_dates` attribute.
+#' Injury spells from the league's official game-day injury
+#' reports, back to 2018-19. A spell is one player, one reason,
+#' first seen to last seen, with the worst status reported in
+#' between; gaps over 14 days split into a new spell.
 #'
-#' The previous source, prosportstransactions.com, blocks many
-#' networks outright (HTTP 403 / bot challenge, verified
-#' 2026-12-22), so it is no longer the default. It remains
-#' available with `source = "prosportstransactions"`.
+#' The historical source is the season file published by the
+#' sportsdataverse project (one file per season, every report
+#' entry). airball downloads it, parses it in memory and discards
+#' it; no PDFs are stored. If that fails, `source = "auto"` falls
+#' back to the NBA's own injury-report PDFs sampled across the
+#' range. The NBA keeps only a rolling ~365 days of PDFs, so that
+#' fallback covers recent windows only and can miss an injury that
+#' appears and resolves between sampled dates.
 #'
-#' Reading the PDFs needs the `pdftools` package (Suggests) or the
-#' `pdftotext` system binary (poppler-utils). If neither is
-#' available the function messages how to install pdftools and
-#' returns `NA`, as before on failure.
+#' Before 2018-19 there is no official report archive.
+#' prosportstransactions.com, the original source, blocks many
+#' networks outright (HTTP 403, verified 2026-12-22), so it is
+#' only used when asked for explicitly.
 #'
-#' @param start_date Date or `"YYYY-MM-DD"`. First date to sample.
-#'   Defaults to 13 days ago.
-#' @param end_date Date or `"YYYY-MM-DD"`. Last date to sample.
+#' Reading the fallback PDFs needs the `pdftools` package
+#' (Suggests) or the `pdftotext` system binary (poppler-utils).
+#'
+#' @param start_date Date or `"YYYY-MM-DD"`. First date of the
+#'   range. Defaults to 13 days ago.
+#' @param end_date Date or `"YYYY-MM-DD"`. Last date of the range.
 #'   Defaults to today.
 #' @param player Character. Optional player name filter; a partial
 #'   name (for example a surname) matches.
 #' @param team Character. Optional team filter: nickname
 #'   (`"Nuggets"`), full name (`"Denver Nuggets"`) or tricode
 #'   (`"DEN"`). Blank means all teams.
-#' @param source `"auto"` (default: hoopR historical reports from
-#'   2018-19, falling back to NBA PDFs), `"hoopr"`, `"nba"`
-#'   (official PDFs, rolling ~365-day archive) or
+#' @param source `"auto"` (default: historical official reports
+#'   from 2018-19, falling back to NBA PDFs), `"hoopr"` (the
+#'   historical reports only; kept name, hoopR itself is no longer
+#'   needed), `"nba"` (official PDFs, rolling ~365-day archive) or
 #'   `"prosportstransactions"` (the old transaction scrape).
 #' @param cache_dir Optional directory for parsed season tables
 #'   (`.rds`), so repeat historical queries do not refetch.
 #'   PDFs are never stored. `NULL` (default) means no cache.
-#' @param sample_every Integer. Sample one report every this many
-#'   days across the range (default 3, capped at 21 reports).
-#'   Ignored for the prosportstransactions source.
+#' @param sample_every Integer. For the PDF fallback only: sample
+#'   one report every this many days across the range (default 3,
+#'   capped at 21 reports).
 #'
-#' @return A tibble with columns `Date` (first sampled date the
-#'   player was listed with this reason), `Team` (team nickname),
-#'   `Acquired` (always `NA` for the NBA source; kept for
-#'   compatibility), `Relinquished` (player name), `Notes`
-#'   (worst status seen and reason), plus `Player`, `Status`,
-#'   `Reason`, `FirstSeen` and `LastSeen`. Attributes:
-#'   `source`, `sampled_dates`, `reports_fetched`. A range with no
-#'   matching records returns an empty tibble with those columns.
-#'   On failure a message explains why and `NA` is returned.
+#' @return A tibble of injury spells with columns `Date` (first
+#'   seen), `Team` (team nickname), `Acquired` (always `NA` for
+#'   the official-report sources; kept for compatibility),
+#'   `Relinquished` (player name), `Notes` (worst status seen and
+#'   reason), plus `Player`, `Status`, `Reason`, `FirstSeen` and
+#'   `LastSeen`. Attributes include `source` and `coverage`. A
+#'   range with no matching records returns an empty tibble with
+#'   those columns. On failure a message explains why and `NA`
+#'   is returned.
 #'
 #' @export
 #' @examples
 #' \dontrun{
-#' nba_injuries(start_date = "2026-10-24", end_date = "2026-11-23",
-#'              team = "DEN")
+#' nba_injuries(start_date = "2019-01-01", end_date = "2019-01-31",
+#'              team = "LAL")
 #' }
 #'
 
