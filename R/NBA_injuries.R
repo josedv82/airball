@@ -602,11 +602,16 @@ collapse_injury_spells <- function(rows) {
   # Release asset: category carries Injury/Illness, reason is
   # free text ("Ankle injury - left"). Older extracts put the
   # category inside reason; accept either.
-  is_injury <- if ("category" %in% names(raw)) {
-    !is.na(raw$category) & raw$category == "Injury/Illness"
-  } else {
-    grepl("Injury/Illness|Return to Competition", rows$reason)
+  # Current-season asset: category is NA and reason is prefixed
+  # "Injury/Illness - ...". Historical asset: category carries it,
+  # reason is free text. Accept either signal.
+  is_injury <- grepl("Injury/Illness|Return to Competition",
+                     rows$reason)
+  if ("category" %in% names(raw)) {
+    is_injury <- is_injury |
+      (!is.na(raw$category) & raw$category == "Injury/Illness")
   }
+  is_injury[is.na(is_injury)] <- FALSE
   rows <- rows[!is.na(rows$date) & !is.na(rows$player) &
                  is_injury &
                  rows$date >= start_date & rows$date <= end_date, ]
