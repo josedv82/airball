@@ -146,16 +146,15 @@ parse_nba_injury_report <- function(pages, team_full = NULL) {
   out <- list()
   status_pat <- "(Out|Questionable|Doubtful|Probable|Available)"
   name_pat <- paste0(
-    "([A-Z][A-Za-z'’.-]+(?: [A-Z][A-Za-z'’.-]+)*, ",
-    "[A-Z][A-Za-z'’.-]+(?: [A-Z]\\.)?",
+    "([A-Z][A-Za-z'\u2019.-]+(?: [A-Z][A-Za-z'\u2019.-]+)*, ",
+    "[A-Z][A-Za-z'\u2019.-]+(?: [A-Z]\\.)?",
     "(?: (?:Jr\\.|Sr\\.|II|III|IV))?)")
   for (ln in lines) {
     for (tn in unname(.injury_team_full)) {
       if (grepl(tn, ln, fixed = TRUE)) current_team <- tn
     }
-    if (!is.null(team_full) &&
+    if (!is.null(team_full) && !is.na(current_team) &&
         !identical(current_team, team_full)) next
-    if (is.na(current_team)) next
     m <- regmatches(ln, regexec(paste0(name_pat, "\\s+", status_pat,
                                        "\\b\\s*(.*)$"), ln))[[1]]
     if (length(m) < 4L) {
@@ -176,6 +175,7 @@ parse_nba_injury_report <- function(pages, team_full = NULL) {
       }
       next
     }
+    if (is.na(current_team)) next
     reason <- trimws(m[4])
     if (!nzchar(reason) && nzchar(pending_reason)) {
       reason <- pending_reason
@@ -324,7 +324,7 @@ nba_injuries <- function(start_date = Sys.Date() - 13L,
       do.call(rbind, lapply(seen, function(s) data.frame(
         Date = s$first, Team = .injury_team_nickname(s$team_full),
         Acquired = NA_character_, Relinquished = s$player,
-        Notes = paste0(s$status, " — ", s$reason),
+        Notes = paste0(s$status, " \u2014 ", s$reason),
         Player = s$player, Status = s$status, Reason = s$reason,
         FirstSeen = s$first, LastSeen = s$last,
         stringsAsFactors = FALSE)))
