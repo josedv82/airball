@@ -27,12 +27,13 @@ test_that("venue-to-venue distance and DST-aware tz shift", {
   expect_equal(b$`Direction (E/W)`[4], "West")
 })
 
-test_that("neutral site does not borrow the home arena", {
+test_that("neutral site uses its own venue, not the home arena", {
   b <- bos()
   neutral <- b[b$is_neutral_site, ]
   expect_equal(neutral$City, "Mexico City")
-  expect_true(is.na(neutral$Latitude))
-  expect_true(is.na(neutral$Distance))
+  # Arena CDMX coordinates from the neutral-venue table.
+  expect_equal(neutral$Latitude, 19.4956)
+  expect_false(is.na(neutral$Distance))
 })
 
 test_that("utc_offset_hours honours DST; Phoenix does not observe it", {
@@ -78,13 +79,13 @@ test_that("Contract B: density, opponent advantage and altitude are emitted", {
                -opp$rest_advantage_days[both])
   expect_true(all(is.na(feats$rest_advantage_reason[both])))
   # Altitude: Denver is the only home venue >= 1500 m; SLC is below;
-  # the Mexico City neutral site borrows nothing (NA, not home arena).
+  # Mexico City neutral site is 2240 m and flags high altitude.
   venues <- nba_venues()
   expect_equal(venues$team_tricode[venues$venue_elevation_m >= 1500], "DEN")
   expect_lt(venues$venue_elevation_m[venues$team_tricode == "UTA"], 1500)
   neutral <- b[b$is_neutral_site, ]
-  expect_true(is.na(neutral$venue_elevation_m))
-  expect_true(is.na(neutral$is_high_altitude_venue))
+  expect_equal(neutral$venue_elevation_m, 2240)
+  expect_true(neutral$is_high_altitude_venue)
   den <- feats[feats$City == "Denver" & !feats$is_neutral_site, ]
   expect_true(all(den$is_high_altitude_venue))
   # Cumulative travel is NA, never a partial sum, while the opener's
