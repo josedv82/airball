@@ -176,14 +176,32 @@ libraries, if you want to get fancy. [{echarts4r}](https://echarts4r.john-coene.
 
 ## Injuries
 
-`nba_injuries()` pulls injury transactions (date, team, acquired,
-relinquished, notes) from
-[prosportstransactions.com](https://www.prosportstransactions.com/)
-for a date range, optionally filtered by player or team.
+`nba_injuries()` returns injury spells for a date range, optionally
+filtered by player or team. A spell is one player, one reason,
+first seen to last seen, with the worst status reported in between
+(Out, Doubtful, Questionable, Probable). Gaps over 14 days split
+into a new spell.
 
 ```r
-nba_injuries(start_date = "2014-01-01", end_date = "2014-01-10")
+nba_injuries(start_date = "2019-01-01", end_date = "2019-01-31",
+             team = "LAL")
 ```
+
+History goes back to 2018-19. The source is the league's official
+game-day injury reports, published one file per season by the
+sportsdataverse project; airball downloads the season file, parses
+it in memory and discards it. If that fails it falls back to the
+NBA's own injury-report PDFs, sampled across the window. The NBA
+only keeps about a year of those PDFs, so the fallback is recent
+windows only. You never have to store PDFs either way.
+
+Before 2018-19 there is no official report archive. For older
+history use `source = "prosportstransactions"`, the original
+transaction scrape. It blocks some server IPs, which is why it is
+no longer the default.
+
+Repeat historical queries refetch the season file unless you pass
+`cache_dir`, which stores the parsed season tables there.
 
 ## Breaking changes in 2.0.0
 
