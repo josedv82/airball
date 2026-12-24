@@ -14,9 +14,10 @@ team and its players, for every game.
 
 > Don't want to run R? The same numbers are served over HTTP by
 > [airball_api](https://github.com/josedv82/airball_api), live at
-> https://airball-api.onrender.com, and there's a
-> [Road Trip Report](https://josedv82.github.io/road-trip-report/)
-> that turns them into a one-page report per team. Use this package
+> https://airball-api.onrender.com, and
+> [NBA Schedule Density](https://josedv82.github.io/NBA-Game-Density-App/web/)
+> turns them into pages a person can read, including a team's next
+> stretch. Use this package
 > when you want the raw tables and your own analysis.
 
 ## Installation
@@ -209,9 +210,14 @@ This is part of my NBA travel ecosystem work, including:
 - airball — this package. The engine.
 - [airball_api](https://github.com/josedv82/airball_api) — the same
   numbers over HTTP, for dashboards and apps.
-- [road-trip-report](https://github.com/josedv82/road-trip-report) —
-  a one-page report per team, live at
-  https://josedv82.github.io/road-trip-report/
+- [NBA Schedule Density](https://josedv82.github.io/NBA-Game-Density-App/web/)
+  ([repo](https://github.com/josedv82/NBA-Game-Density-App)) — the one
+  app on top: schedule density, Team Next stretch (the old Road Trip
+  Report, whose site now forwards there) and win chance.
+- [NBA Schedule XGBoost Classifier](https://github.com/josedv82/NBA_Schedule_XGBoost_Classifier)
+  — the win-chance model behind the app.
+
+Jose Fernandez on X: [@the_hidden_game](https://x.com/the_hidden_game).
 
 ## Acknowledgements
 
