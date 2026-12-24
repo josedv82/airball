@@ -14,10 +14,15 @@
 #' the nbastatR failure mode). Without hoopR installed, a CDN failure
 #' is a loud error that says so.
 #'
-#' Known granularity loss on the fallback path \[VERIFY on first live
-#' run\]: ESPN `season_type` distinguishes preseason / regular /
-#' postseason only, so play-in games arrive as `"playoffs"`, not
-#' `"play_in"`, and the NBA Cup final is not distinguished either.
+#' Known granularity loss on the fallback path: ESPN `season_type`
+#' distinguishes preseason / regular / postseason only, so play-in
+#' games are not distinguished (in the 2018-19..2026-27 cache audit
+#' they were absent from this source entirely). Two phases are
+#' recovered in [map_hoopr_schedule()]: All-Star / Rising Stars
+#' games (non-NBA tricodes) become `"all_star"`, and the NBA Cup
+#' championship game -- a neutral-site December game that does not
+#' count in the regular-season standings -- becomes `"cup_final"`,
+#' never `"regular"`.
 #' `game_id_nba` is `NA` unless a crosswalk is supplied;
 #' `game_id_espn` is always preserved. Neither id is ever overwritten.
 
@@ -149,6 +154,99 @@ as_utc_posixct <- function(x) {
   out
 }
 
+
+# Verified source corrections, by ESPN game id. A small cluster of
+# Feb-Mar 2020 games carries a wrong arena city (and, for four of
+# them, a tip-off many hours off) in the ESPN/hoopR feed; one
+# 2020-21 Toronto home game is listed in Toronto instead of Tampa.
+# Correct venue/date checked against Basketball-Reference box
+# scores, 2026-12-24. Tip-offs are UTC; NA = keep source tip-off.
+known_game_corrections <- function() {
+  data.frame(
+    game_id_espn = c("401161490", "401161505", "401161528",
+                     "401161530", "401161533", "401161536",
+                     "401313155"),
+    arena_name = c("Moda Center", "Chase Center",
+                   "Crypto.com Arena", "State Farm Arena",
+                   "FedExForum", "Talking Stick Resort Arena",
+                   "Amalie Arena"),
+    arena_city = c("Portland", "San Francisco", "Los Angeles",
+                   "Atlanta", "Memphis", "Phoenix", "Tampa"),
+    arena_state = c("OR", "CA", "CA", "GA", "TN", "AZ", "FL"),
+    tipoff_utc = c("2020-02-24T02:00:00Z", "2020-02-26T03:30:00Z",
+                   "2020-02-29T03:30:00Z", "2020-03-01T00:30:00Z",
+                   NA, "2020-03-01T02:00:00Z", NA),
+    stringsAsFactors = FALSE)
+}
+
+apply_known_corrections <- function(out) {
+  fix <- known_game_corrections()
+  idx <- match(out$game_id_espn, fix$game_id_espn)
+  hit <- !is.na(idx)
+  if (any(hit)) {
+    out$arena_name[hit] <- fix$arena_name[idx[hit]]
+    out$arena_city[hit] <- fix$arena_city[idx[hit]]
+    out$arena_state[hit] <- fix$arena_state[idx[hit]]
+    out$is_neutral_site[hit] <- FALSE
+    new_tip <- fix$tipoff_utc[idx[hit]]
+    has_tip <- !is.na(new_tip)
+    if (any(has_tip)) {
+      rows <- which(hit)[has_tip]
+      out$tipoff_utc[rows] <- as.POSIXct(
+        sub("Z$", "", new_tip[has_tip]),
+        format = "%Y-%m-%dT%H:%M:%S", tz = "UTC")
+    }
+  }
+  out
+}
+
+# ESPN season_type lumps the NBA Cup championship game and
+# All-Star weekend into "regular". Recover both:
+# * either tricode is not an NBA team -> "all_star";
+# * Cup final -> "cup_final": a December neutral-site game (arena
+#   city is neither team's home city) from 2023-24 on, on a date
+#   with no other game that season (the semi-finals share a date;
+#   the final stands alone), plus the four known finals by
+#   date/teams in case the schedule around them changes.
+# The final does not count in the 82-game standings; marking it
+# "regular" inflates both finalists to 83 regular-season games.
+mark_cup_final_and_all_star <- function(out) {
+  nba <- nba_venues()$team_tricode
+  all_star <- !(out$home_team %in% nba) | !(out$away_team %in% nba)
+  out$season_phase[all_star] <- "all_star"
+
+  home_city <- nba_venues()$venue_city[
+    match(out$home_team, nba_venues()$team_tricode)]
+  away_city <- nba_venues()$venue_city[
+    match(out$away_team, nba_venues()$team_tricode)]
+  utc_date <- as.Date(out$tipoff_utc, tz = "UTC")
+  # Venue-local date: the two semi-finals share a local date in
+  # Las Vegas but straddle UTC midnight, so UTC dates would mark
+  # both as finals.
+  local_date <- utc_date
+  for (i in seq_len(nrow(out))) {
+    hit <- special_venue(out$arena_name[i], out$arena_city[i])
+    if (!is.null(hit)) {
+      local_date[i] <- as.Date(out$tipoff_utc[i], tz = hit$venue_tz)
+    }
+  }
+  month <- as.integer(format(local_date, "%m"))
+  season_key <- paste(out$season, local_date)
+  games_that_date <- table(season_key)[season_key]
+  neutral_city <- !is.na(out$arena_city) &
+    out$arena_city != home_city & out$arena_city != away_city
+  cup_final <- !all_star & out$season >= "2023-24" & month == 12L &
+    neutral_city & games_that_date == 1L
+  known <- paste(utc_date, out$home_team, out$away_team) %in% c(
+    "2023-12-10 LAL IND", "2024-12-18 OKC MIL",
+    "2025-12-17 NYK SAS", "2026-12-12 BOS SAS")
+  # Known finals are listed by UTC date (evening tip-offs in the
+  # Americas); designated home team first as in the source.
+  out$season_phase[cup_final | known] <- "cup_final"
+  out$is_neutral_site[cup_final | known] <- TRUE
+  out
+}
+
 #' Map raw hoopR schedule output to the canonical schema (pure)
 #'
 #' Column names are those documented for `hoopR::load_nba_schedule()`
@@ -218,6 +316,8 @@ map_hoopr_schedule <- function(raw, crosswalk = NULL) {
     away_score = away_score,
     stringsAsFactors = FALSE
   )
+  out <- apply_known_corrections(out)
+  out <- mark_cup_final_and_all_star(out)
   out <- validate_canonical_schedule(out, source = "hoopR::load_nba_schedule")
   if (!is.null(crosswalk)) out <- apply_game_id_crosswalk(out, crosswalk)
   attr(out, "provenance") <- list(

@@ -1,5 +1,27 @@
 # airball (development version)
 
+* Venue/date accuracy audit (2018-19 to 2026-27): Austin (Moody
+  Center), Manchester (Co-op Live), Oakland (ORACLE Arena), Tampa
+  (Amalie Arena), the Lake Buena Vista bubble and Hinkle
+  Fieldhouse are now in the venue table (version
+  2026.4-provisional), matched by arena name then city. Previously
+  281 games had no coordinates or time zone and their `Date` fell
+  back to the UTC date, a day late for evening tip-offs (e.g.
+  Spurs-Houston in Austin is 23 Oct 2026, not 24 Oct; Spurs-Memphis
+  in Austin is 26 Feb 2027, not 27 Feb). Historic/relocated home
+  arenas (Golden State in Oakland, LA Clippers in Los Angeles,
+  Toronto in Tampa in 2020-21) are home games, not neutral sites;
+  Austin, Manchester and the bubble stay neutral-site. The NBA Cup
+  championship game is marked `season_phase = "cup_final"` /
+  `Phase = "CF"` on the hoopR path (it does not count in the
+  regular-season standings) and is kept in the default
+  `nba_travel()` phases so rest/travel still see it. All-Star /
+  Rising Stars games are marked `"all_star"` and excluded by
+  default. Postponed games that were never played at that slot no
+  longer count for rest/travel/density. Seven games with a wrong
+  arena city (and four with a wrong tip-off) in the source feed
+  are corrected by ESPN game id.
+
 * `nba_injuries()` now has historical access: by default it reads
   every published official injury report from 2018-19 via hoopR
   (`load_nba_stats_injury_report`, Suggests), collapsed into injury

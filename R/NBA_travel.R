@@ -15,7 +15,11 @@
 #' @param team Team name(s) or tricode(s); `NULL` (default) = all teams.
 #' @param return_home Rest-day gap after which an away-to-away leg is
 #'   modelled via home. Default 20.
-#' @param phase Season phases to keep: any of "RS", "PO", "PI", "PS".
+#' @param phase Season phases to keep: any of "RS", "PO", "PI",
+#'   "CF" (NBA Cup final), "PS", "AS". The default keeps every
+#'   game that counts for rest/travel load, including the Cup
+#'   final (marked "CF", not regular season) and play-in games;
+#'   All-Star weekend and preseason are excluded.
 #' @param flight_speed Assumed cruising speed, mph. Default 550
 #'   everywhere (legacy player travel used 450).
 #' @param cache_dir CDN cache directory; see [fetch_nba_schedule_cdn()].
@@ -36,7 +40,7 @@ nba_travel <- function(start_season = NULL,
                        end_season = NULL,
                        team = NULL,
                        return_home = 20,
-                       phase = c("RS", "PO"),
+                       phase = c("RS", "PO", "PI", "CF"),
                        flight_speed = 550,
                        cache_dir = NULL,
                        crosswalk = NULL,

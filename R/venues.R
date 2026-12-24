@@ -81,7 +81,7 @@ nba_venues <- function() {
                  "America/Denver","America/New_York"),
     stringsAsFactors = FALSE
   )
-  attr(venues, "venue_table_version") <- "2026.3-provisional"
+  attr(venues, "venue_table_version") <- "2026.4-provisional"
   venues
 }
 
@@ -142,24 +142,97 @@ haversine_km <- function(lat1, lon1, lat2, lon2) {
   6371.0088 * 2 * asin(pmin(1, sqrt(a)))
 }
 
-# Neutral-site venues used for NBA international / showcase games.
-# Matched by arena city (and name where city is ambiguous). Elevations
-# rounded, provisional like the home table.
+# Special venues: neutral sites (international / showcase / Cup),
+# relocated home arenas (Toronto in Tampa, 2020-21), the 2019-20
+# bubble, and historic home arenas whose city differs from the
+# current home city in nba_venues() (Golden State in Oakland until
+# 2019, LA Clippers in Los Angeles until 2024). Without these rows
+# those games got NA coordinates/time zone, and their Date fell back
+# to the UTC date -- a day late for evening tip-offs in the Americas
+# (audit 2026-12-24: 281 of 11,507 games in 2018-19..2026-27,
+# including every Austin and Manchester game). Matched by arena
+# name first, then city, so e.g. Hinkle Fieldhouse (Indianapolis)
+# does not inherit Gainbridge Fieldhouse coordinates. Alias rows
+# cover source naming variants. Elevations rounded, provisional
+# like the home table.
 neutral_venues <- function() {
   data.frame(
     venue_city = c("Mexico City","Paris","London","Berlin","Abu Dhabi",
-                   "Las Vegas","Honolulu","Vancouver","Montreal","Tokyo"),
+                   "Las Vegas","Honolulu","Vancouver","Montreal","Tokyo",
+                   "Austin","Manchester","Oakland","Tampa",
+                   "Lake Buena Vista","Indianapolis",
+                   "Paris","London","Mexico City","Mexico City",
+                   "Los Angeles","Los Angeles"),
     venue_name = c("Arena CDMX","Accor Arena","The O2 Arena","Uber Arena",
                    "Etihad Arena","T-Mobile Arena","Stan Sheriff Center",
-                   "Rogers Arena","Bell Centre","Saitama Super Arena"),
+                   "Rogers Arena","Bell Centre","Saitama Super Arena",
+                   "Moody Center","Co-op Live","ORACLE Arena",
+                   "Amalie Arena","ESPN Wide World of Sports Complex",
+                   "Hinkle Fieldhouse",
+                   "Bercy Arena","O2 Arena (ENG)",
+                   "Arena Ciudad de Mexico","Mexico City Arena",
+                   "Crypto.com Arena","crypto.com Arena"),
     latitude = c(19.4956,48.8386,51.5030,52.5050,24.4570,
-                 36.1029,21.2933,49.2778,45.4961,35.8950),
+                 36.1029,21.2933,49.2778,45.4961,35.8950,
+                 30.2810,53.4864,37.7503,27.9428,
+                 28.3371,39.8436,
+                 48.8386,51.5030,19.4956,19.4956,
+                 34.0430,34.0430),
     longitude = c(-99.1753,2.3786,0.0032,13.4435,54.6050,
-                  -115.1784,-157.8185,-123.1088,-73.5693,139.6300),
-    venue_elevation_m = c(2240,35,5,34,5,610,5,10,30,10),
+                  -115.1784,-157.8185,-123.1088,-73.5693,139.6300,
+                  -97.7305,-2.1997,-122.2031,-82.4519,
+                  -81.5560,-86.1672,
+                  2.3786,0.0032,-99.1753,-99.1753,
+                  -118.2673,-118.2673),
+    venue_elevation_m = c(2240,35,5,34,5,610,5,10,30,10,
+                          150,40,5,5,30,218,
+                          35,5,2240,2240,71,71),
     venue_tz = c("America/Mexico_City","Europe/Paris","Europe/London",
                  "Europe/Berlin","Asia/Dubai","America/Los_Angeles",
                  "Pacific/Honolulu","America/Vancouver","America/Toronto",
-                 "Asia/Tokyo"),
+                 "Asia/Tokyo",
+                 "America/Chicago","Europe/London",
+                 "America/Los_Angeles","America/New_York",
+                 "America/New_York","America/Indiana/Indianapolis",
+                 "Europe/Paris","Europe/London","America/Mexico_City",
+                 "America/Mexico_City","America/Los_Angeles",
+                 "America/Los_Angeles"),
     stringsAsFactors = FALSE)
+}
+
+# Look up a special venue by arena name (exact, case-insensitive),
+# then by city (first row for that city). Returns a one-row data
+# frame or NULL.
+special_venue <- function(arena_name, arena_city) {
+  nv <- neutral_venues()
+  if (!is.null(arena_name) && length(arena_name) == 1L &&
+      !is.na(arena_name) && nzchar(arena_name)) {
+    hit <- nv[tolower(nv$venue_name) == tolower(arena_name), ]
+    if (nrow(hit) >= 1L) return(hit[1, ])
+    # Source variants: "The O2" vs "The O2 Arena", "Oracle Arena"
+    # vs "ORACLE Arena" (case handled above).
+    hit <- nv[tolower(sub(" Arena$", "", nv$venue_name)) ==
+              tolower(sub(" Arena$", "", arena_name)), ]
+    if (nrow(hit) >= 1L) return(hit[1, ])
+  }
+  if (!is.null(arena_city) && length(arena_city) == 1L &&
+      !is.na(arena_city) && nzchar(arena_city)) {
+    hit <- nv[nv$venue_city == arena_city, ]
+    if (nrow(hit) >= 1L) return(hit[1, ])
+  }
+  NULL
+}
+
+# Games at a team's historic or relocated home arena are home
+# games, not neutral-site games, even though the city differs from
+# the current home city: Golden State in Oakland (to 2018-19), LA
+# Clippers in Los Angeles (to 2023-24), Toronto in Tampa (2020-21,
+# COVID border restrictions). Austin (San Antonio showcase games)
+# and the Lake Buena Vista bubble stay neutral-site.
+is_historic_home <- function(home_team, arena_city, season) {
+  if (is.na(arena_city) || is.na(home_team)) return(FALSE)
+  (home_team == "GSW" && arena_city == "Oakland") ||
+    (home_team == "LAC" && arena_city == "Los Angeles") ||
+    (home_team == "TOR" && arena_city == "Tampa" &&
+     identical(season, "2020-21"))
 }
