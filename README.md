@@ -21,7 +21,7 @@ team and its players, for every game.
 
 ## Installation
 
-Not on CRAN. Install the development version from GitHub:
+Not on CRAN yet. To install the development version from GitHub:
 
 ```r
 # install.packages("remotes")
@@ -47,13 +47,11 @@ nba_travel(start_season = 2017, end_season = 2020,
 ```
 
 `nba_travel()` gives you one row per team-game, in date order,
-including games that haven't been played yet this season. Future
-games are half the point: you want to see the bad stretch coming,
-not read about it afterwards.
+including games that haven't been played yet this season.
 
 ## What's in each row
 
-Quite a lot. The short version:
+The short version:
 
 - **Identity**: `game_id_nba` and `game_id_espn` (both preserved;
   neither is ever fabricated — see Data sources), season, phase,
@@ -81,12 +79,8 @@ Quite a lot. The short version:
   high-altitude flag (>= 1,500 m; Denver is currently the only home
   venue above it).
 
-Missing values stay missing. A season opener has `Rest = NA` with
-`rest_reason = "no_previous_game"`, because there was no previous
-game. Unplayed games have `W/L = NA`. Cumulative windows that can't
-be computed in full are `NA`, not partial sums pretending to be
-totals. Older versions used made-up sentinel values like `Rest = 15`
-for openers. That was a mistake and 2.0.0 removed it. See NEWS.md.
+A season opener has `Rest = NA` with `rest_reason = "no_previous_game"`, because there was no previous
+game (i.e. first game of the season). Unplayed games have `W/L = NA`.
 
 ## Arguments
 
@@ -103,40 +97,34 @@ for openers. That was a mistake and 2.0.0 removed it. See NEWS.md.
 
 ## Data sources
 
-Since 2.0.0 the package no longer depends on
-[{nbastatR}](https://github.com/abresler/nbastatR), which isn't
-maintained anymore, and it doesn't scrape Basketball-Reference at
-runtime either. Both were fine until they weren't.
-
 - **Default (`schedule_source = "hoopr"`)**: schedule and player game
   logs via [{hoopR}](https://hoopr.sportsdataverse.org/) loaders
-  (ESPN data), kept in Suggests so the package stays light. On this
+  (ESPN data). On this
   path `game_id_espn` is always present and `game_id_nba` is `NA`
   unless you supply an id crosswalk
   (`apply_game_id_crosswalk()`); ESPN season types do not distinguish
   play-in games, which arrive as playoffs.
 - **Opt-in (`schedule_source = "cdn"`)**: a small fetcher for the NBA
   CDN whole-season schedule JSON (official NBA game ids, UTC
-  tip-offs, arenas), with a cache and provenance recorded. In theory
+  tip-offs, arenas). In theory
   this is the best source. In practice, when I tested it live
   (2026-12-22) the endpoint blocked programmatic access (Akamai 403)
   from everywhere I tried. That's why it isn't the default. If it
   ever opens up, switching is one argument.
 - **`schedule_source = "auto"`**: try the CDN first, fall back to
-  hoopR on failure with a warning naming the switch.
+  hoopR on failure with a warning.
 
 Whichever path is used, the schema is identical and
-`attr(result, "schedule_provenance")` names the source actually used.
+`attr(result, "schedule_provenance")` names the source used.
 
 ## Player metrics
 
 `nba_player_travel()` is the same idea per player: rest, games
 played, minutes, the usual box-score stats. It only returns games
 the player actually played in, because it works from game logs.
-Worth remembering what that means: if a player sat out, this can't
+Important: if a player sat out, this can't
 tell you whether he travelled with the team or stayed home. It
-infers load from where he played. Usually that's close enough.
-Sometimes it isn't, and you should know the difference.
+infers load from where he played. Usually that's close enough but errors are possible.
 
 ```r
 nba_player_travel(start_season = 2018, end_season = 2020,
@@ -147,7 +135,7 @@ nba_player_travel(start_season = 2018, end_season = 2020,
 ## Density descriptors
 
 `nba_density()` rolls a `nba_travel()` result up into density
-summaries per team, season and phase. Handy when you want the
+summaries per team, season and phase. Helpful when you want the
 season-level picture instead of game by game.
 
 ```r
@@ -158,7 +146,7 @@ nba_density(df = datos)
 ## Flight-path plots
 
 `nba_travel_plot()` draws the flight paths from a `nba_travel()`
-result and hands you back a ggplot object to mess with.
+result and hands you back a ggplot object you can work with and edit as much as you want..
 
 ```r
 datos <- nba_travel(start_season = 2015, end_season = 2018)
@@ -169,8 +157,8 @@ nba_travel_plot(data = datos, season = 2017,
 <img src="man/images/plot2.png" width="800" />
 
 The coordinate columns also work nicely with other plotting
-libraries, if you want to get fancy. [{echarts4r}](https://echarts4r.john-coene.com/)
-3D globes, that sort of thing:
+libraries, if you want something more fancy. [{echarts4r}](https://echarts4r.john-coene.com/)
+3D globes, for example:
 
 <img src="man/images/globe.gif" width="800" />
 
@@ -206,14 +194,13 @@ Repeat historical queries refetch the season file unless you pass
 ## Breaking changes in 2.0.0
 
 2.0.0 broke things on purpose: nbastatR gone, sentinel values
-replaced with honest `NA` plus a reason, `Rest` now means calendar
-days off, travel is arena-to-arena, output runs oldest to newest,
-defaults are the current season and 550 mph. If your old code
-breaks, that's probably why. Full list in [NEWS.md](NEWS.md).
+replaced with honest `NA` plus the reason why, `Rest` now means calendar
+days off, travel is arena-to-arena (not city to city), output runs oldest to newest,
+defaults are the current season, and travel speed is set to 550 mph. These are breaking changes so you will need to adjust your old code. Full list of changes in [NEWS.md](NEWS.md).
 
 ## Part of a suite
 
-Three repos, one set of definitions:
+This is part of my NBA travel ecosystem work, including:
 
 - airball — this package. The engine.
 - [airball_api](https://github.com/josedv82/airball_api) — the same
@@ -227,8 +214,8 @@ Three repos, one set of definitions:
 Schedule and player data via the
 [SportsDataverse](https://sportsdataverse.org/) hoopR package.
 Earlier versions of airball were built on Alex Bresler's
-[{nbastatR}](https://github.com/abresler/nbastatR). Thanks, Alex.
-That package carried a lot of us for a long time.
+[{nbastatR}](https://github.com/abresler/nbastatR).
+(That package did a lot of heavy work for a long time).
 
 ## Citation
 
@@ -240,6 +227,5 @@ citation("airball")
 
 These are estimates. Travel distance is straight-line,
 arena-to-arena, not the flight the team actually took, and I don't
-know any team's real travel plan. The numbers describe the demand
-the schedule creates. Treat them that way and they're useful.
-Treat them as exact and they'll mislead you.
+know any team's real travel plan, so these are pure estimations. The numbers describe the demand
+the schedule creates. Treat this as what it is, estimations.
