@@ -36,8 +36,8 @@ pick_col <- function(df, aliases, required = TRUE) {
 #'   convention); converted to hoopR's end-year convention internally
 #'   (hoopR names 2018-19 as 2019). Mapping is shared with the
 #'   current-season fallback reader, so history and fallback rows are
-#'   schema-identical. ESPN `season_type` has no play-in granularity:
-#'   play-in games arrive as `"playoffs"` \[VERIFY on first live run].
+#'   schema-identical. hoopR omits play-in games; they are fetched
+#'   from ESPN's scoreboard and merged as `"play_in"` (see play_in.R).
 #' @param crosswalk Optional data frame mapping ESPN to NBA game ids
 #'   (columns `game_id_espn`, `game_id_nba`; SportsDataverse
 #'   `nba_crosswalk` release). When supplied, both ids are carried.

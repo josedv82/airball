@@ -14,10 +14,11 @@
 #' the nbastatR failure mode). Without hoopR installed, a CDN failure
 #' is a loud error that says so.
 #'
-#' Known granularity loss on the fallback path: ESPN `season_type`
-#' distinguishes preseason / regular / postseason only, so play-in
-#' games are not distinguished (in the 2018-19..2026-27 cache audit
-#' they were absent from this source entirely). Two phases are
+#' hoopR's loader omits play-in games entirely (2018-19..2026-27
+#' cache audit), so they are fetched from ESPN's scoreboard and
+#' merged in [load_schedule_hoopr()] with `season_phase =
+#' "play_in"` (see play_in.R); they count for rest/travel, never as
+#' regular season. Two further phases are
 #' recovered in [map_hoopr_schedule()]: All-Star / Rising Stars
 #' games (non-NBA tricodes) become `"all_star"`, and the NBA Cup
 #' championship game -- a neutral-site December game that does not
@@ -118,12 +119,13 @@ season_label_from_end_year <- function(end_year) {
          sprintf("%d-%02d", end_year - 1L, end_year %% 100L))
 }
 
-# ESPN season_type: 1 preseason, 2 regular, 3 postseason, 4 offseason
-# (SportsDataverse documentation). Play-in / cup final are inside
-# postseason on this path \[VERIFY\]; unknown stays NA, never guessed.
+# ESPN season_type: 1 preseason, 2 regular, 3 postseason, 4 offseason,
+# 5 play-in (verified on the ESPN scoreboard 2026-12-24; hoopR's
+# loader omits those rows, so they are fetched separately -- see
+# play_in.R). Unknown stays NA, never guessed.
 phase_from_espn_season_type <- function(x) {
   unname(c("1" = "preseason", "2" = "regular",
-           "3" = "playoffs")[as.character(x)] %||% NA_character_)
+           "3" = "playoffs", "5" = "play_in")[as.character(x)])
 }
 
 # ESPN status_type_state: "pre" / "in" / "post" -> CDN game_status
@@ -349,6 +351,7 @@ load_schedule_hoopr <- function(seasons = NULL, crosswalk = NULL,
            paste(seasons, collapse = ", ")),
     loader(seasons = as.integer(seasons) + 1L))  # end-year convention
   out <- map_hoopr_schedule(raw, crosswalk = crosswalk)
+  out <- add_play_in_games(out)
   prov <- attr(out, "provenance")
   prov$requested_start_years <- as.integer(seasons)
   prov$fetched_at_utc <- format(Sys.time(), tz = "UTC",
