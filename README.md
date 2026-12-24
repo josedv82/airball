@@ -104,8 +104,10 @@ game (i.e. first game of the season). Unplayed games have `W/L = NA`.
   (ESPN data). On this
   path `game_id_espn` is always present and `game_id_nba` is `NA`
   unless you supply an id crosswalk
-  (`apply_game_id_crosswalk()`); ESPN season types do not distinguish
-  play-in games, which arrive as playoffs.
+  (`apply_game_id_crosswalk()`). hoopR's loader omits play-in games,
+  so those are fetched from ESPN's scoreboard (season type 5) and
+  merged in marked `"PI"`: they count for rest and travel, never as
+  regular season.
 - **Opt-in (`schedule_source = "cdn"`)**: a small fetcher for the NBA
   CDN whole-season schedule JSON (official NBA game ids, UTC
   tip-offs, arenas). In theory
