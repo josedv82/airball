@@ -6,9 +6,9 @@
 
 # {airball}
 
-How hard was the schedule around this game? That's the question this
-package answers: travel, time zones, rest and density for every NBA
-team, every game.
+What is the schedule like around a given NBA game? That's the question this
+package answers: travel, time zones, rest, density and other related metrics for every NBA
+team and its players, for every game.
 
 <img src="man/images/airballlogo.PNG" align="right" width="300" />
 
