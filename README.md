@@ -89,8 +89,10 @@ game (i.e. first game of the season). Unplayed games have `W/L = NA`.
 - `team`: full name(s) or tricode(s); `NULL` (default) = all teams.
 - `return_home`: rest-day gap after which an away-to-away leg is
   modelled via home. Default 20.
-- `phase`: any of `"RS"`, `"PO"`, `"PI"`, `"PS"`. Default
-  `c("RS", "PO")`.
+- `phase`: any of `"RS"`, `"PO"`, `"PI"`, `"CF"` (NBA Cup final),
+  `"PS"`, `"AS"`. Default `c("RS", "PO", "PI", "CF")`: every game
+  that counts for rest/travel load, with the Cup final marked
+  `"CF"` rather than regular season.
 - `flight_speed`: assumed cruising speed in mph for flight-time
   estimates. Default 550.
 - `schedule_source`: current-season data source, see below.

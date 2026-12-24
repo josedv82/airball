@@ -55,12 +55,35 @@ compute_travel_features <- function(games, flight_speed = 550,
          ". Build it with parse_schedule_cdn() or load_schedule_history().",
          call. = FALSE)
   }
+  # Postponed games that were never played at that slot (the
+  # rescheduled game is a separate row) must not count for rest,
+  # travel or density. A postponed flag on a game with a score is
+  # kept: it was played.
+  if ("postponed" %in% names(games)) {
+    ghost <- games$postponed %in% TRUE & is.na(games$home_score) &
+      is.na(games$away_score)
+    if (any(ghost)) games <- games[!ghost, ]
+  }
   venues <- nba_venues()
   venue_of <- function(tricode) venues[match(tricode, venues$team_tricode), ]
 
   resolve_venue <- function(g) {
     home_v <- venue_of(g$home_team)
     arena_city <- if ("arena_city" %in% names(g)) g$arena_city else NA
+    arena_name <- if ("arena_name" %in% names(g)) g$arena_name else NA
+    # Historic / relocated home arena (Oakland, Los Angeles for the
+    # Clippers, Tampa for Toronto in 2020-21): a home game at the
+    # real venue, not a neutral site.
+    if (is_historic_home(g$home_team, arena_city, g$season)) {
+      hit <- special_venue(arena_name, arena_city)
+      if (!is.null(hit)) {
+        return(list(name = if (!is.na(arena_name)) arena_name
+                    else hit$venue_name,
+                    city = arena_city, lat = hit$latitude,
+                    lon = hit$longitude, tz = hit$venue_tz,
+                    elev = hit$venue_elevation_m, neutral = FALSE))
+      }
+    }
     neutral <- isTRUE(g$is_neutral_site) ||
       (!is.na(arena_city) && !identical(arena_city, home_v$venue_city))
     if (!neutral) {
@@ -69,21 +92,32 @@ compute_travel_features <- function(games, flight_speed = 550,
                   tz = home_v$venue_tz, elev = home_v$venue_elevation_m,
                   neutral = FALSE))
     }
-    # Neutral site: use the actual venue if its city is in the table,
-    # otherwise coordinates/tz are NA (never the home arena's).
-    hit <- venues[venues$venue_city == arena_city, ]
-    if (nrow(hit) != 1L) {
-      nv <- neutral_venues()
-      hit <- nv[!is.na(arena_city) & nv$venue_city == arena_city, ]
+    # Neutral site: use the actual venue. Special-venue table first
+    # (by arena name, then city: Austin, Manchester, Las Vegas,
+    # bubble, international), then a home-arena city match (e.g. a
+    # showcase game in another team's arena). Otherwise
+    # coordinates/tz are NA, never the home arena's.
+    hit <- special_venue(arena_name, arena_city)
+    if (is.null(hit) && !is.na(arena_city)) {
+      city_hit <- venues[venues$venue_city == arena_city, ]
+      if (nrow(city_hit) == 1L) {
+        hit <- data.frame(venue_name = city_hit$venue_name,
+                          latitude = city_hit$latitude,
+                          longitude = city_hit$longitude,
+                          venue_elevation_m = city_hit$venue_elevation_m,
+                          venue_tz = city_hit$venue_tz,
+                          stringsAsFactors = FALSE)
+      }
     }
-    if (nrow(hit) == 1L) {
-      list(name = g$arena_name %||% hit$venue_name, city = arena_city,
+    if (!is.null(hit)) {
+      list(name = if (!is.na(arena_name)) arena_name else hit$venue_name,
+           city = arena_city,
            lat = hit$latitude, lon = hit$longitude, tz = hit$venue_tz,
            elev = hit$venue_elevation_m, neutral = TRUE)
     } else {
-      list(name = if ("arena_name" %in% names(g)) g$arena_name else NA,
-           city = arena_city, lat = NA_real_, lon = NA_real_,
-           tz = NA_character_, elev = NA_real_, neutral = TRUE)
+      list(name = arena_name, city = arena_city, lat = NA_real_,
+           lon = NA_real_, tz = NA_character_, elev = NA_real_,
+           neutral = TRUE)
     }
   }
 
@@ -110,8 +144,14 @@ compute_travel_features <- function(games, flight_speed = 550,
         Date = as.Date(g$tipoff_utc,
                        tz = if (is.na(v$tz)) "UTC" else v$tz),
         tipoff_utc = g$tipoff_utc,
-        Team = team_v$team_name, team_tricode = tricode,
-        Opponent = opp_v$team_name, opponent_tricode = opp,
+        Team = if (!is.na(team_v$team_name)) team_v$team_name
+               else if (side == "home") g$home_team_name %||% tricode
+               else g$away_team_name %||% tricode,
+        team_tricode = tricode,
+        Opponent = if (!is.na(opp_v$team_name)) opp_v$team_name
+                   else if (side == "home") g$away_team_name %||% opp
+                   else g$home_team_name %||% opp,
+        opponent_tricode = opp,
         Location = if (side == "home") "Home" else "Away",
         is_neutral_site = v$neutral,
         `W/L` = if (is.na(score_for) || is.na(score_against)) NA_character_

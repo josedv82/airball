@@ -9,7 +9,7 @@ nba_travel(
   end_season = NULL,
   team = NULL,
   return_home = 20,
-  phase = c("RS", "PO"),
+  phase = c("RS", "PO", "PI", "CF"),
   flight_speed = 550,
   cache_dir = NULL,
   crosswalk = NULL,
@@ -27,7 +27,11 @@ season.}
 \item{return_home}{Rest-day gap after which an away-to-away leg is
 modelled via home. Default 20.}
 
-\item{phase}{Season phases to keep: any of "RS", "PO", "PI", "PS".}
+\item{phase}{Season phases to keep: any of "RS", "PO", "PI",
+"CF" (NBA Cup final), "PS", "AS". The default keeps every
+game that counts for rest/travel load, including the Cup
+final (marked "CF", not regular season) and play-in games;
+All-Star weekend and preseason are excluded.}
 
 \item{flight_speed}{Assumed cruising speed, mph. Default 550
 everywhere (legacy player travel used 450).}
