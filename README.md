@@ -212,7 +212,8 @@ This is part of my NBA travel ecosystem work, including:
   numbers over HTTP, for dashboards and apps.
 - [NBA Schedule Density](https://josedv82.github.io/NBA-Game-Density-App/web/)
   ([repo](https://github.com/josedv82/NBA-Game-Density-App)) — the one
-  app on top: schedule density, Team, Next stretch and win chance.
+  app on top: schedule density, Team, Next stretch, Tired and Fresh
+  tags, Schedule luck, Just back and win chance.
 - [NBA Schedule XGBoost Classifier](https://github.com/josedv82/NBA_Schedule_XGBoost_Classifier)
   — the win-chance model behind the app.
 
