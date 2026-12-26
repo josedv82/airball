@@ -1,6 +1,6 @@
 Package: airball
 Title: Schedule & Travel Related Metrics in Basketball
-Version: 2.0.0
+Version: 2.1.0
 Authors@R: person(given = "Jose", family = "Fernandez", role = c("aut", "cre"), email = "40781886+josedv82@users.noreply.github.com")
 Maintainer: Jose Fernandez <40781886+josedv82@users.noreply.github.com>
 Description: Schedule, travel and recovery-load metrics for NBA teams:
@@ -23,10 +23,8 @@ Imports:
     ggplot2,
     httr2,
     jsonlite,
-    lubridate,
     magrittr,
     ggthemes,
-    rvest,
     xml2
 Suggests:
     hoopR,

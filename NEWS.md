@@ -1,4 +1,26 @@
-# airball (development version)
+# airball 2.1.0
+
+* New `nba_injury_report()`: who is out, game by game, from the last
+  version of the league's injury report for each game. It has the
+  status, reason, type of absence, since when and for how many games
+  the player is out, and whether the team has filed yet. For the
+  current season it adds the NBA's newest PDF (every 15 minutes) to
+  the daily season file, after checking the PDF reader against that
+  file. With `current = TRUE` it returns the newest filed game of
+  each team.
+* `nba_injuries()` now builds its spells from the same rows. Before,
+  a spell had the worst status of any version of the report, so a
+  player who was questionable in the morning and played at night
+  could count as out: in the first 453 games of 2026-27 that was
+  true for 366 of 2,997 "out" player-games. Now `Status == "Out"`
+  means out in every team game from `FirstSeen` to `LastSeen`.
+  Concussion protocol and health and safety protocol entries are
+  included.
+* `nba_injuries()` changes for callers: new column `Games`; spells
+  end when the player is not listed for a game, instead of after 14
+  days; `source = "hoopr"` is now `"archive"`; `sample_every` is
+  gone, because the PDF fallback reads every day.
+* Names such as "Udeh, Jr., Ernest" are now "Ernest Udeh Jr.".
 
 * Venue/date accuracy audit (2018-19 to 2026-27): Austin (Moody
   Center), Manchester (Co-op Live), Oakland (ORACLE Arena), Tampa
@@ -22,24 +44,14 @@
   arena city (and four with a wrong tip-off) in the source feed
   are corrected by ESPN game id.
 
-* `nba_injuries()` now has historical access: by default it reads
-  every published official injury report from 2018-19 via hoopR
-  (`load_nba_stats_injury_report`, Suggests), collapsed into injury
-  spells, with an opt-in `cache_dir` for parsed season tables.
-  The NBA's own PDF archive only keeps a rolling ~365 days
-  (verified 2026-12-22), so PDFs are the fallback, instead of
-  prosportstransactions.com, which blocks many networks outright
-  (HTTP 403 / bot challenge, verified 2026-12-22). The old source
-  remains available with `source = "prosportstransactions"`.
-  Breaking: default dates are now the last 14 days (was
-  2017-2018); `team` accepts nickname, full name or tricode;
-  output keeps `Date`/`Team`/`Acquired`/`Relinquished`/`Notes`
-  and adds `Player`, `Status`, `Reason`, `FirstSeen`, `LastSeen`
-  plus `source`/`sampled_dates`/`reports_fetched` attributes.
-  Reading the PDFs needs `pdftools` (Suggests) or the `pdftotext`
-  binary; without either it messages how to install and returns
-  `NA`. Sampled, not daily-complete: an injury appearing and
-  resolving between sampled dates can be missed.
+* `nba_injuries()` has history from 2018-19: official injury reports
+  instead of prosportstransactions.com, which blocks many networks
+  outright (HTTP 403 / bot challenge, verified 2026-12-22) and is now
+  only read with `source = "prosportstransactions"`. Default dates
+  are the last 14 days (was 2017-2018), `team` accepts a nickname,
+  full name or tricode, `cache_dir` keeps finished seasons, and the
+  output adds `Player`, `Status`, `Reason`, `FirstSeen` and
+  `LastSeen`.
 
 # airball 2.0.0 (2026-12-22)
 
