@@ -218,13 +218,12 @@ This is part of my NBA travel ecosystem work, including:
 - [NBA Schedule XGBoost Classifier](https://github.com/josedv82/NBA_Schedule_XGBoost_Classifier)
   — the win-chance model behind the app.
 
-Jose Fernandez on X: [@the_hidden_game](https://x.com/the_hidden_game).
 
 ## Acknowledgements
 
 Schedule and player data via the
 [SportsDataverse](https://sportsdataverse.org/) hoopR package.
-Earlier versions of airball were built on Alex Bresler's
+Earlier versions of airball were built on
 [{nbastatR}](https://github.com/abresler/nbastatR).
 (That package did a lot of heavy work for a long time).
 
