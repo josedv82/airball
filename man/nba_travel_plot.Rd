@@ -2,7 +2,7 @@
 % Please edit documentation in R/NBA_travel_plot.R
 \name{nba_travel_plot}
 \alias{nba_travel_plot}
-\title{NBB Flight Paths}
+\title{NBA Flight Paths}
 \usage{
 nba_travel_plot(
   data,
@@ -35,13 +35,13 @@ nba_travel_plot(
 \arguments{
 \item{data}{A data frame. The result of nba_travel()}
 
-\item{season}{Numeric. A four year digit (i.e. 2018). If not indicated it defaults to the most recent season in the dataset.}
+\item{season}{Numeric. The year the season starts, as in \code{\link[=nba_travel]{nba_travel()}}: 2018 is 2018-19. If not indicated it defaults to the most recent season in the dataset.}
 
-\item{team}{A character string. The name of a team (or vector of teams) to display. If not indicated it will default to all teams.}
+\item{team}{A character string. The name or code of a team (or a vector of them) to display, such as "Miami Heat" or "MIA". If not indicated it will default to all teams.}
 
 \item{land_color}{A character string. Color of the land.}
 
-\item{land_alpha}{Numeric. The alpha value of the land between 0-1. Used to set transparecy level.}
+\item{land_alpha}{Numeric. The alpha value of the land between 0-1. Used to set the transparency.}
 
 \item{city_color}{A character String. The color of the points representing the cities.}
 
@@ -65,17 +65,17 @@ nba_travel_plot(
 
 \item{caption_size}{Numeric. The size of the caption text. Defaults to 8.}
 
-\item{caption_face}{A character string. TThe face of the caption text. Defaults to "italic".}
+\item{caption_face}{A character string. The face of the caption text. Defaults to "italic".}
 
 \item{major_grid_color}{A character string. The color of the major gridlines. Defaults to "transparent".}
 
 \item{minor_grid_color}{A character string. The color of the minor gridlines. Defaults to "transparent".}
 
-\item{strip_text_size}{Numeric. The size of the strip text. Default to 8.}
+\item{strip_text_size}{Numeric. The size of the strip text. Defaults to 8.}
 
 \item{strip_text_color}{A character string. The color of the strip text.}
 
-\item{strip_fill}{A character string. The color of the strip. Defaults to "transparent.}
+\item{strip_fill}{A character string. The color of the strip. Defaults to "transparent".}
 
 \item{plot_background_fill}{A character string. The color of the plot background.}
 
@@ -88,6 +88,7 @@ A ggplot object
 }
 \description{
 Plots the estimated flight paths for the selected season and team(s). It returns a ggplot object that can be further customized by the user.
+It needs the \code{maps} package for the outline of the country.
 }
 \examples{
 \dontrun{

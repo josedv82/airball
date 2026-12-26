@@ -3,10 +3,13 @@
 #' Player-level travel: team travel features from [nba_travel()] joined
 #' to player game logs from hoopR (Suggests; the nbastatR replacement
 #' for player-travel history). `Player Rest` is calendar days off
-#' between the player's appearances (opener = `NA`, no sentinel).
+#' since his last appearance that season, also for another team
+#' (opener = `NA`, no sentinel). Only games he played in are here.
 #'
 #' @inheritParams nba_travel
 #' @param player Player name(s); `NULL` = all players.
+#' @param travel Optional result of [nba_travel()] for the same seasons and
+#'   all teams you need. Working it out again is the slow part.
 #' @return One row per player-game with team travel features and both
 #'   game ids where available.
 #' @export
@@ -15,10 +18,11 @@ nba_player_travel <- function(start_season = NULL,
                               team = NULL,
                               player = NULL,
                               return_home = 20,
-                              phase = c("RS", "PO"),
+                              phase = c("RS", "PO", "PI", "CF"),
                               flight_speed = 550,
                               cache_dir = NULL,
-                              crosswalk = NULL) {
+                              crosswalk = NULL,
+                              travel = NULL) {
   current <- current_season_start_year()
   if (is.null(end_season)) end_season <- current
   if (is.null(start_season)) start_season <- end_season
@@ -27,25 +31,42 @@ nba_player_travel <- function(start_season = NULL,
                    paste(start_season:end_season, collapse = ", "),
                    " ...")
   logs <- load_player_game_logs_history(start_season:end_season)
-  travel <- nba_travel(start_season = start_season, end_season = end_season,
-                       team = team, return_home = return_home,
-                       phase = phase, flight_speed = flight_speed,
-                       cache_dir = cache_dir, crosswalk = crosswalk)
+  if (is.null(travel)) {
+    travel <- nba_travel(start_season = start_season,
+                         end_season = end_season, team = team,
+                         return_home = return_home, phase = phase,
+                         flight_speed = flight_speed, cache_dir = cache_dir,
+                         crosswalk = crosswalk)
+  } else {
+    travel <- as.data.frame(travel)
+    travel <- travel[travel$Phase %in% phase, ]
+  }
 
-  # Join on NBA game id when both sides have it; otherwise fall back to
-  # date + team tricode (documented, never a silent fuzzy join).
-  travel_key <- ifelse(!is.na(travel$game_id_nba),
-                       paste0("id:", travel$game_id_nba, ":", travel$team_tricode),
-                       paste0("dt:", travel$Date, ":", travel$team_tricode))
-  logs_key <- ifelse(!is.na(logs$game_id_nba),
-                     paste0("id:", logs$game_id_nba, ":", logs$team),
-                     paste0("dt:", logs$game_date, ":", logs$team))
-  idx <- match(logs_key, travel_key)
+  # Days off since his last game, for any team and in any phase, so it is
+  # worked out before the rows are filtered. By id: names repeat.
+  who <- ifelse(is.na(logs$player_id), logs$player, logs$player_id)
+  logs <- logs[order(who, logs$game_date), ]
+  who <- ifelse(is.na(logs$player_id), logs$player, logs$player_id)
+  first <- !duplicated(paste(who, logs$season))
+  logs$`Player Rest` <- c(NA_real_, as.numeric(diff(logs$game_date)) - 1)
+  logs$`Player Rest`[first] <- NA_real_
+
+  # Join on NBA game id when both sides have it, otherwise on date and
+  # team. By default the schedule has ESPN ids only and the logs have NBA
+  # ids only, so this is decided game by game.
+  by_id <- match(paste(logs$game_id_nba, logs$team),
+                 paste(travel$game_id_nba, travel$team_tricode))
+  by_id[is.na(logs$game_id_nba)] <- NA
+  by_date <- match(paste(logs$game_date, logs$team),
+                   paste(travel$Date, travel$team_tricode))
+  idx <- ifelse(is.na(by_id), by_date, by_id)
   if (all(is.na(idx))) {
     stop("Player logs did not join to team travel on game id or ",
          "date+team. Check seasons/phases and hoopR schema.",
          call. = FALSE)
   }
+  logs$game_id_espn <- ifelse(is.na(logs$game_id_espn),
+                              travel$game_id_espn[idx], logs$game_id_espn)
   rownames(logs) <- NULL; rownames(travel) <- NULL
   out <- cbind(logs, travel[idx, setdiff(names(travel),
                                          c("game_id_nba", "game_id_espn"))])
@@ -55,16 +76,11 @@ nba_player_travel <- function(start_season = NULL,
     out <- out[out$Team %in% team | out$team_tricode %in% team, ]
   }
 
-  out$season[is.na(out$season)] <- "unknown"
   out <- out[order(out$player, out$game_date), ]
-  out$`Player Rest` <- NA_real_
-  for (idx in split(seq_len(nrow(out)), list(out$player, out$season),
-                    drop = TRUE)) {
-    if (length(idx) > 1L) {
-      out$`Player Rest`[idx[-1]] <-
-        as.numeric(diff(out$game_date[idx])) - 1
-    }
-  }
+  # The two rest columns side by side, at the end.
+  player_rest <- out$`Player Rest`
+  out$`Player Rest` <- NULL
+  out$`Player Rest` <- player_rest
   out$`Team Rest` <- out$Rest
   rownames(out) <- NULL
   out

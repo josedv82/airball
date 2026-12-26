@@ -2,7 +2,9 @@
 #'
 #' Accepts the result of [nba_travel()] (or any frame with Season, Phase,
 #' Date, Team, Opponent, `W/L`, Location) and returns density flags.
-#' Missing values stay `NA`; the legacy `"-"` sentinel is gone.
+#' Missing values stay `NA`; the legacy `"-"` sentinel is gone. The days
+#' are counted over the whole season of a team, also from the regular
+#' season to the Cup final, the play-in and the playoffs.
 #'
 #' @param df Result of [nba_travel()].
 #' @return One row per team-game with `B2B`, `B2B-1st`, `B2B-2nd`,
@@ -16,10 +18,10 @@ nba_density <- function(df) {
          call. = FALSE)
   }
   keep <- intersect(c("game_id_nba", "game_id_espn", need), names(df))
-  df <- df[order(df$Season, df$Phase, df$Team, df$Date), keep]
+  df <- df[order(df$Season, df$Team, df$Date), keep]
   df$Date <- as.Date(df$Date)
 
-  pieces <- lapply(split(df, list(df$Season, df$Phase, df$Team),
+  pieces <- lapply(split(df, list(df$Season, df$Team),
                          drop = TRUE), function(d) {
     days <- seq(min(d$Date), max(d$Date), by = "day")
     game <- as.integer(days %in% d$Date)

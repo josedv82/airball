@@ -1,12 +1,13 @@
-#' NBB Flight Paths
+#' NBA Flight Paths
 #'
 #' Plots the estimated flight paths for the selected season and team(s). It returns a ggplot object that can be further customized by the user.
+#' It needs the `maps` package for the outline of the country.
 #'
 #' @param data A data frame. The result of nba_travel()
-#' @param season Numeric. A four year digit (i.e. 2018). If not indicated it defaults to the most recent season in the dataset.
-#' @param team A character string. The name of a team (or vector of teams) to display. If not indicated it will default to all teams.
+#' @param season Numeric. The year the season starts, as in [nba_travel()]: 2018 is 2018-19. If not indicated it defaults to the most recent season in the dataset.
+#' @param team A character string. The name or code of a team (or a vector of them) to display, such as "Miami Heat" or "MIA". If not indicated it will default to all teams.
 #' @param land_color A character string. Color of the land.
-#' @param land_alpha Numeric. The alpha value of the land between 0-1. Used to set transparecy level.
+#' @param land_alpha Numeric. The alpha value of the land between 0-1. Used to set the transparency.
 #' @param city_color A character String. The color of the points representing the cities.
 #' @param city_size Numeric. The size of the point representing the cities.
 #' @param path_curvature Numeric. The level of curvature for the path representing the flight. Defaults to 0.05.
@@ -18,12 +19,12 @@
 #' @param caption A character string. The plot caption.
 #' @param caption_color A character string. The color of the caption text.
 #' @param caption_size Numeric. The size of the caption text. Defaults to 8.
-#' @param caption_face A character string. TThe face of the caption text. Defaults to "italic".
+#' @param caption_face A character string. The face of the caption text. Defaults to "italic".
 #' @param major_grid_color A character string. The color of the major gridlines. Defaults to "transparent".
 #' @param minor_grid_color A character string. The color of the minor gridlines. Defaults to "transparent".
-#' @param strip_text_size Numeric. The size of the strip text. Default to 8.
+#' @param strip_text_size Numeric. The size of the strip text. Defaults to 8.
 #' @param strip_text_color A character string. The color of the strip text.
-#' @param strip_fill A character string. The color of the strip. Defaults to "transparent.
+#' @param strip_fill A character string. The color of the strip. Defaults to "transparent".
 #' @param plot_background_fill A character string. The color of the plot background.
 #' @param panel_background_fill A character string. The color of the panel background.
 #' @param ncolumns Numeric. The number of columns for facetted plots.
@@ -74,79 +75,64 @@ nba_travel_plot <- function(
   panel_background_fill = "transparent",
   ncolumns = 6){
 
-  #cleaning year format for filtering
-  df <- data %>%
-    dplyr::mutate(Year = sub('.*-', '', Season)) %>%
-    dplyr::mutate(Year = as.numeric(Year)) %>%
-    dplyr::mutate(Year = ifelse(Year <= 45, paste(20, Year, sep = ""), paste(19, Year, sep = ""))) %>%
-    dplyr::mutate(Year = as.numeric(Year))
+  if (!requireNamespace("maps", quietly = TRUE)) {
+    stop("nba_travel_plot() needs the maps package for the outline of the ",
+         "country. Install it with install.packages(\"maps\").", call. = FALSE)
+  }
+  # Season start year, as in nba_travel(): "2026-27" is 2026.
+  start_year <- as.integer(substr(data$Season, 1, 4))
+  if (is.null(season)) season <- max(start_year, na.rm = TRUE)
+  df <- data[start_year %in% as.integer(season), ]
+  if (!nrow(df)) {
+    stop("No games in `data` for season ", paste(season, collapse = ", "),
+         ". It is the year the season starts; the data has ",
+         paste(sort(unique(data$Season)), collapse = ", "), ".",
+         call. = FALSE)
+  }
+  if (!is.null(team)) {
+    code <- if ("team_tricode" %in% names(df)) df$team_tricode else NA
+    df <- df[df$Team %in% team | code %in% team, ]
+    if (!nrow(df)) {
+      stop("No games for team(s): ", paste(team, collapse = ", "),
+           ". Use full names (\"Miami Heat\") or codes (\"MIA\").",
+           call. = FALSE)
+    }
+  }
+  # Only the nights with a trip.
+  df <- df[!is.na(df$Distance) & df$Distance > 0, ]
 
-  #conditioning return
-  
-  #if users do not select a team return all 30 teams
-  if(is.null(team))
-    return(
-
-      #requires removing no travel games for plotting
-      df %>%
-        dplyr::filter(Distance > 0) %>%
-        dplyr::filter(if (is.null(season)) Year == max(Year) else Year == season) %>%
-
-      #create plot
-        ggplot2::ggplot() +
-        ggplot2::geom_polygon(data = ggplot2::map_data("usa"), ggplot2::aes(x=long, y = lat, group = group), fill = land_color, alpha = land_alpha) +
-        ggplot2::geom_curve(ggplot2::aes(x = d.Longitude, y = d.Latitude, xend = Longitude, yend = Latitude), curvature = 0.05, color = "#e8175d", size = 0.5) +
-        ggplot2::geom_point(ggplot2::aes(x = as.numeric(Longitude), y = as.numeric(Latitude)), color = city_color, size = city_size) +
-        ggplot2::facet_wrap(~Team, ncol = ncolumns) +
-        ggplot2::labs(title = title,
-                      caption = caption) +
-        ggthemes::theme_solarized_2(light = F) +
-        ggplot2::theme(panel.grid.major = ggplot2::element_line(color = major_grid_color),
-                       panel.grid.minor = ggplot2::element_line(color = minor_grid_color),
-                       axis.text = ggplot2::element_blank(),
-                       axis.ticks = ggplot2::element_blank(),
-                       axis.title.y = ggplot2::element_blank(),
-                       axis.title.x = ggplot2::element_blank(),
-                       strip.text = ggplot2::element_text(size = strip_text_size, color = strip_text_color),
-                       strip.background = ggplot2::element_rect(fill = strip_fill),
-                       plot.title = ggplot2::element_text(size = title_size, color = title_color),
-                       plot.caption = ggplot2::element_text(size = caption_size, face = caption_face, color = caption_color),
-                       plot.background = ggplot2::element_rect(size = 0, fill = plot_background_fill),
-                       panel.background = ggplot2::element_rect(fill = panel_background_fill))
-
-    )
-
-    #else return only selected teams
-  else return (
-
-    #requires removing no travel games for plotting + filter by selected team
-    df %>%
-      dplyr::filter(Distance > 0) %>%
-      dplyr::filter(Team %in% team) %>%
-      dplyr::filter(if (is.null(season)) Year == max(Year) else Year == season) %>%
-
-     #create plot
-      ggplot2::ggplot() +
-      ggplot2::geom_polygon(data = ggplot2::map_data("usa"), ggplot2::aes(x=long, y = lat, group = group), fill = land_color, alpha = land_alpha) +
-      ggplot2::geom_curve(ggplot2::aes(x = d.Longitude, y = d.Latitude, xend = Longitude, yend = Latitude), curvature = 0.05, color = "#e8175d", size = 0.5) +
-      ggplot2::geom_point(ggplot2::aes(x = as.numeric(Longitude), y = as.numeric(Latitude)), color = city_color, size = city_size) +
-      ggplot2::facet_wrap(~Team, ncol = ncolumns) +
-      ggplot2::labs(title = title,
-                    caption = caption) +
-      ggthemes::theme_solarized_2(light = F) +
-      ggplot2::theme(panel.grid.major = ggplot2::element_line(color = major_grid_color),
-                     panel.grid.minor = ggplot2::element_line(color = minor_grid_color),
-                     axis.text = ggplot2::element_blank(),
-                     axis.ticks = ggplot2::element_blank(),
-                     axis.title.y = ggplot2::element_blank(),
-                     axis.title.x = ggplot2::element_blank(),
-                     strip.text = ggplot2::element_text(size = strip_text_size, color = strip_text_color),
-                     strip.background = ggplot2::element_rect(fill = strip_fill),
-                     plot.title = ggplot2::element_text(size = title_size, color = title_color),
-                     plot.caption = ggplot2::element_text(size = caption_size, face = caption_face, color = caption_color),
-                     plot.background = ggplot2::element_rect(size = 0, fill = plot_background_fill),
-                     panel.background = ggplot2::element_rect(fill = panel_background_fill))
-
-  )
-
+  ggplot2::ggplot(df) +
+    ggplot2::geom_polygon(
+      data = ggplot2::map_data("usa"),
+      ggplot2::aes(x = long, y = lat, group = group),
+      fill = land_color, alpha = land_alpha) +
+    ggplot2::geom_curve(
+      ggplot2::aes(x = d.Longitude, y = d.Latitude,
+                   xend = Longitude, yend = Latitude),
+      curvature = path_curvature, color = path_color,
+      linewidth = path_size) +
+    ggplot2::geom_point(
+      ggplot2::aes(x = Longitude, y = Latitude),
+      color = city_color, size = city_size) +
+    ggplot2::facet_wrap(~Team, ncol = ncolumns) +
+    ggplot2::labs(title = title, caption = caption) +
+    ggthemes::theme_solarized_2(light = FALSE) +
+    ggplot2::theme(
+      panel.grid.major = ggplot2::element_line(color = major_grid_color),
+      panel.grid.minor = ggplot2::element_line(color = minor_grid_color),
+      axis.text = ggplot2::element_blank(),
+      axis.ticks = ggplot2::element_blank(),
+      axis.title.y = ggplot2::element_blank(),
+      axis.title.x = ggplot2::element_blank(),
+      strip.text = ggplot2::element_text(size = strip_text_size,
+                                         color = strip_text_color),
+      strip.background = ggplot2::element_rect(fill = strip_fill),
+      plot.title = ggplot2::element_text(size = title_size,
+                                         color = title_color),
+      plot.caption = ggplot2::element_text(size = caption_size,
+                                           face = caption_face,
+                                           color = caption_color),
+      plot.background = ggplot2::element_rect(linewidth = 0,
+                                              fill = plot_background_fill),
+      panel.background = ggplot2::element_rect(fill = panel_background_fill))
 }

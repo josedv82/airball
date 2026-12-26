@@ -187,10 +187,10 @@ parse_schedule_cdn_list <- function(parsed) {
         home_team_name = paste(home$teamCity, home$teamName),
         away_team_name = paste(away$teamCity, away$teamName),
         # CDN reports 0-0 for unplayed games; that is a sentinel, not a
-        # score. Unplayed (status 1) -> NA.
-        home_score = if (identical(as.integer(status), 1L)) NA_integer_
+        # score. Not finished (status 1 and 2) -> NA.
+        home_score = if (as.integer(status) %in% 1:2) NA_integer_
                      else as.integer(home$score %||% NA_integer_),
-        away_score = if (identical(as.integer(status), 1L)) NA_integer_
+        away_score = if (as.integer(status) %in% 1:2) NA_integer_
                      else as.integer(away$score %||% NA_integer_),
         stringsAsFactors = FALSE
       )
