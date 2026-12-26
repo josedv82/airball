@@ -9,16 +9,15 @@ nba_injuries(
   end_date = Sys.Date(),
   player = "",
   team = "",
-  source = c("auto", "hoopr", "nba", "prosportstransactions"),
-  sample_every = 3L,
+  source = c("auto", "archive", "nba", "prosportstransactions"),
   cache_dir = NULL
 )
 }
 \arguments{
-\item{start_date}{Date or \code{"YYYY-MM-DD"}. First date to sample.
-Defaults to 13 days ago.}
+\item{start_date}{Date or \code{"YYYY-MM-DD"}. First date of the
+range. Defaults to 13 days ago.}
 
-\item{end_date}{Date or \code{"YYYY-MM-DD"}. Last date to sample.
+\item{end_date}{Date or \code{"YYYY-MM-DD"}. Last date of the range.
 Defaults to today.}
 
 \item{player}{Character. Optional player name filter; a partial
@@ -28,54 +27,62 @@ name (for example a surname) matches.}
 (\code{"Nuggets"}), full name (\code{"Denver Nuggets"}) or tricode
 (\code{"DEN"}). Blank means all teams.}
 
-\item{source}{\code{"auto"} (default: hoopR historical reports from
-2018-19, falling back to NBA PDFs), \code{"hoopr"}, \code{"nba"}
-(official PDFs, rolling ~365-day archive) or
-\code{"prosportstransactions"} (the old transaction scrape).}
+\item{source}{\code{"auto"} (default: the season files from 2018-19
+plus the newest NBA PDFs), \code{"archive"} (the season files only),
+\code{"nba"} (official PDFs only, the last report of each day, at
+most 31 days) or \code{"prosportstransactions"} (the transaction
+list, the only one before 2018-19).}
 
 \item{cache_dir}{Optional directory for parsed season tables
 (\code{.rds}), so repeat historical queries do not refetch.
 PDFs are never stored. \code{NULL} (default) means no cache.}
-
-\item{sample_every}{Integer. Sample one report every this many
-days across the range (default 3, capped at 21 reports).
-Ignored for the prosportstransactions source.}
 }
 \value{
-A tibble with columns \code{Date} (first sampled date the
-player was listed with this reason), \code{Team} (team nickname),
-\code{Acquired} (always \code{NA} for the NBA source; kept for
-compatibility), \code{Relinquished} (player name), \code{Notes}
-(worst status seen and reason), plus \code{Player}, \code{Status},
-\code{Reason}, \code{FirstSeen} and \code{LastSeen}. Attributes:
-\code{source}, \code{sampled_dates}, \code{reports_fetched}. A range with no
-matching records returns an empty tibble with those columns.
-On failure a message explains why and \code{NA} is returned.
+A tibble of injury spells with columns \code{Date} (first
+seen), \code{Team} (team nickname), \code{Acquired} (always \code{NA} for
+the official-report sources; kept for compatibility),
+\code{Relinquished} (player name), \code{Notes} (status and reason), plus
+\code{Player}, \code{Status}, \code{Reason}, \code{FirstSeen}, \code{LastSeen} (game
+dates) and \code{Games} (team games in the spell). \code{Status} is
+\code{"Out"}, or the worst other status of the spell. Only injuries
+and illness are here; rest, personal reasons, suspensions and G
+League players are in \code{\link[=nba_injury_report]{nba_injury_report()}}.
+Attributes include \code{source} and \code{coverage}. A
+range with no matching records returns an empty tibble with
+those columns. On failure a message explains why and \code{NA}
+is returned.
 }
 \description{
-Injury records from the NBA's official injury reports, archived
-by date as PDFs at
-\url{https://ak-static.cms.nba.com/referee/injury/} (for example
-\code{Injury-Report_2026-11-08_10_30PM.pdf}). Reports are sampled
-across the requested range, so this is a sampled record of who
-was listed, not a daily-complete transaction history: an injury
-that appears and resolves between sampled dates can be missed.
-The sampled dates are returned in the \code{sampled_dates} attribute.
+Injury spells from the league's official injury reports, back to
+2018-19. For "who was out in this game" use \code{\link[=nba_injury_report]{nba_injury_report()}}
+instead: it has one row per player per game.
 }
 \details{
-The previous source, prosportstransactions.com, blocks many
-networks outright (HTTP 403 / bot challenge, verified
-2026-12-22), so it is no longer the default. It remains
-available with \code{source = "prosportstransactions"}.
+A spell is one player and one reason over consecutive games of his
+team. It is built from the last version of the report for each
+game. Games he was out and games he was listed but not out are
+different spells, so a row with \code{Status == "Out"} means that he
+was out in every game from \code{FirstSeen} to \code{LastSeen}.
+
+The historical source is the season file published by the
+sportsdataverse project (one file per season, every version of
+every report). airball downloads it, parses it in memory and
+discards it; no PDFs are stored. For the current season the NBA's
+own PDFs add what the season file does not have yet. If the season
+file cannot be read, \code{source = "auto"} uses the PDFs alone. The
+NBA keeps only a rolling ~365 days of PDFs.
+
+Before 2018-19 there is no official report archive.
+prosportstransactions.com, the original source, blocks many
+networks outright (HTTP 403, verified 2026-12-22), so it is
+only used when asked for explicitly.
 
 Reading the PDFs needs the \code{pdftools} package (Suggests) or the
-\code{pdftotext} system binary (poppler-utils). If neither is
-available the function messages how to install pdftools and
-returns \code{NA}, as before on failure.
+\code{pdftotext} system binary (poppler-utils).
 }
 \examples{
 \dontrun{
-nba_injuries(start_date = "2026-10-24", end_date = "2026-11-23",
-             team = "DEN")
+nba_injuries(start_date = "2019-01-01", end_date = "2019-01-31",
+             team = "LAL")
 }
 }

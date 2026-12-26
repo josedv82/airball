@@ -170,32 +170,59 @@ libraries, if you want something more fancy. [{echarts4r}](https://echarts4r.joh
 
 ## Injuries
 
-`nba_injuries()` returns injury spells for a date range, optionally
-filtered by player or team. A spell is one player, one reason,
-first seen to last seen, with the worst status reported in between
-(Out, Doubtful, Questionable, Probable). Gaps over 14 days split
-into a new spell.
+Two functions, one source: the league's official injury report.
+
+`nba_injury_report()` is the one to use for "who was out". One row
+per listed player per game, from the last version of the report for
+that game. Teams keep changing the report until tip-off, so a player
+can be questionable at noon and available at night. Only the last
+word counts.
+
+```r
+# Who is out now, every team
+now <- nba_injury_report(current = TRUE)
+subset(now, Status == "Out" & Type != "g_league")
+
+# One team, one night
+nba_injury_report(date = "2026-12-23", team = "DEN")
+
+# A whole season
+nba_injury_report(season = 2025)
+```
+
+Each row also says since when he is out (`OutSince`), how many games
+in a row he had missed before this one (`MissedBefore`), the type of
+absence (injury, rest, personal, suspension, G League) and when that
+version was published. If a team has not sent its report yet,
+`Filed` is `FALSE`. That means unknown, not nobody out.
+
+`nba_injuries()` gives the same thing as spells, for a date range,
+injuries and illness only. If `Status` is `"Out"`, he was out in
+every game from `FirstSeen` to `LastSeen`.
 
 ```r
 nba_injuries(start_date = "2019-01-01", end_date = "2019-01-31",
              team = "LAL")
 ```
 
-History goes back to 2018-19. The source is the league's official
-game-day injury reports, published one file per season by the
-sportsdataverse project; airball downloads the season file, parses
-it in memory and discards it. If that fails it falls back to the
-NBA's own injury-report PDFs, sampled across the window. The NBA
-only keeps about a year of those PDFs, so the fallback is recent
-windows only. You never have to store PDFs either way.
+History goes back to December 2018. It comes from the season files
+of the sportsdataverse project, which keep every version of every
+report. Those files are updated about once a day, so for the current
+season airball adds the PDF the NBA publishes every 15 minutes.
+Before it uses a PDF, it reads one that is also in the season file
+and checks that both say the same. A PDF that cannot be read in full
+is not used. Reading PDFs needs the `pdftools` package or the
+`pdftotext` program.
+
+I checked the lists against the box scores of all seasons since
+2018-19: of 57,195 players listed out, two played that night.
 
 Before 2018-19 there is no official report archive. For older
-history use `source = "prosportstransactions"`, the original
-transaction scrape. It blocks some server IPs, which is why it is
-no longer the default.
+history use `source = "prosportstransactions"`, a transaction list
+that blocks some networks.
 
-Repeat historical queries refetch the season file unless you pass
-`cache_dir`, which stores the parsed season tables there.
+Season files are downloaded again on every call unless you pass
+`cache_dir`, which keeps the finished seasons there.
 
 ## Breaking changes in 2.0.0
 
