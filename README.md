@@ -12,13 +12,14 @@ team and its players, for every game.
 
 <img src="man/images/airballlogo.PNG" align="right" width="300" />
 
-> Don't want to run R? The same numbers are served over HTTP by
+> Prefer an API? The same data is served over HTTP by
 > [airball_api](https://github.com/josedv82/airball_api), live at
-> https://airball-api.onrender.com, and
+> https://airball-api.onrender.com.
+> 
 > [NBA Schedule Density](https://josedv82.github.io/NBA-Game-Density-App/web/)
-> turns them into pages a person can read, including a team's next
-> stretch. Use this package
-> when you want the raw tables and your own analysis.
+> is a demo app that provides an example of how this data can be used.
+
+> Other than that, feel free to use the package when you want the raw tables to run your own analysis.
 
 ## Installation
 
