@@ -19,7 +19,10 @@
 #'   "CF" (NBA Cup final), "PS", "AS". The default keeps every
 #'   game that counts for rest/travel load, including the Cup
 #'   final (marked "CF", not regular season) and play-in games;
-#'   All-Star weekend and preseason are excluded.
+#'   All-Star weekend and preseason are excluded. Rest and travel
+#'   always count the games in between, whatever you keep: with
+#'   `phase = "PO"`, the first playoff game has its days off since
+#'   the last regular-season or play-in game.
 #' @param flight_speed Assumed cruising speed, mph. Default 550
 #'   everywhere (legacy player travel used 450).
 #' @param cache_dir CDN cache directory; see [fetch_nba_schedule_cdn()].
@@ -69,15 +72,20 @@ nba_travel <- function(start_season = NULL,
     provenance$current <- fetched$provenance
   }
   games <- do.call(rbind, schedules)
-  games <- games[phase_label(games$season_phase) %in% phase, ]
-  if (!nrow(games)) {
+  labels <- phase_label(games$season_phase)
+  if (!any(labels %in% phase)) {
     stop("No games for the requested seasons/phases.", call. = FALSE)
   }
+  # Every game that counts goes into the sums, also when the caller
+  # keeps fewer phases; otherwise the rest around the Cup final, the
+  # play-in and the first playoff game is wrong.
+  games <- games[labels %in% c("RS", "PO", "PI", "CF", phase), ]
 
   out <- with_airball_progress(
     paste0("computing travel features for ", nrow(games), " games"),
     compute_travel_features(games, flight_speed = flight_speed,
                             return_home = return_home))
+  out <- out[out$Phase %in% phase, ]
   if (!is.null(team)) {
     out <- out[out$Team %in% team | out$team_tricode %in% team, ]
     if (!nrow(out)) {
@@ -87,6 +95,8 @@ nba_travel <- function(start_season = NULL,
     }
   }
   rownames(out) <- NULL
+  attr(out, "venue_table_version") <-
+    attr(nba_venues(), "venue_table_version")
   attr(out, "schedule_provenance") <- provenance
   out
 }

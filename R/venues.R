@@ -162,7 +162,8 @@ neutral_venues <- function() {
                    "Austin","Manchester","Oakland","Tampa",
                    "Lake Buena Vista","Indianapolis",
                    "Paris","London","Mexico City","Mexico City",
-                   "Los Angeles","Los Angeles"),
+                   "Los Angeles","Los Angeles",
+                   "East Rutherford","Oklahoma City"),
     venue_name = c("Arena CDMX","Accor Arena","The O2 Arena","Uber Arena",
                    "Etihad Arena","T-Mobile Arena","Stan Sheriff Center",
                    "Rogers Arena","Bell Centre","Saitama Super Arena",
@@ -171,22 +172,26 @@ neutral_venues <- function() {
                    "Hinkle Fieldhouse",
                    "Bercy Arena","O2 Arena (ENG)",
                    "Arena Ciudad de Mexico","Mexico City Arena",
-                   "Crypto.com Arena","crypto.com Arena"),
+                   "Crypto.com Arena","crypto.com Arena",
+                   "IZOD Center","Paycom Center"),
     latitude = c(19.4956,48.8386,51.5030,52.5050,24.4570,
                  36.1029,21.2933,49.2778,45.4961,35.8950,
                  30.2810,53.4864,37.7503,27.9428,
                  28.3371,39.8436,
                  48.8386,51.5030,19.4956,19.4956,
-                 34.0430,34.0430),
+                 34.0430,34.0430,
+                 40.8117,35.4634),
     longitude = c(-99.1753,2.3786,0.0032,13.4435,54.6050,
                   -115.1784,-157.8185,-123.1088,-73.5693,139.6300,
                   -97.7305,-2.1997,-122.2031,-82.4519,
                   -81.5560,-86.1672,
                   2.3786,0.0032,-99.1753,-99.1753,
-                  -118.2673,-118.2673),
+                  -118.2673,-118.2673,
+                  -74.0676,-97.5151),
     venue_elevation_m = c(2240,35,5,34,5,610,5,10,30,10,
                           150,40,5,5,30,218,
-                          35,5,2240,2240,71,71),
+                          35,5,2240,2240,71,71,
+                          2,360),
     venue_tz = c("America/Mexico_City","Europe/Paris","Europe/London",
                  "Europe/Berlin","Asia/Dubai","America/Los_Angeles",
                  "Pacific/Honolulu","America/Vancouver","America/Toronto",
@@ -196,7 +201,8 @@ neutral_venues <- function() {
                  "America/New_York","America/Indiana/Indianapolis",
                  "Europe/Paris","Europe/London","America/Mexico_City",
                  "America/Mexico_City","America/Los_Angeles",
-                 "America/Los_Angeles"),
+                 "America/Los_Angeles","America/New_York",
+                 "America/Chicago"),
     stringsAsFactors = FALSE)
 }
 
@@ -223,16 +229,45 @@ special_venue <- function(arena_name, arena_city) {
   NULL
 }
 
+# Teams that no longer exist under this name. The schedule source has
+# them from 2002-03: New Jersey to 2011-12 (then Brooklyn) and Seattle
+# to 2007-08 (then Oklahoma City). Same columns as nba_venues().
+historic_teams <- function() {
+  data.frame(
+    team_tricode = c("NJN", "SEA"),
+    team_name = c("New Jersey Nets", "Seattle SuperSonics"),
+    venue_name = c("Prudential Center", "KeyArena"),
+    venue_city = c("Newark", "Seattle"),
+    latitude = c(40.7335, 47.6221),
+    longitude = c(-74.1711, -122.3540),
+    venue_elevation_m = c(5, 40),
+    venue_tz = c("America/New_York", "America/Los_Angeles"),
+    stringsAsFactors = FALSE)
+}
+
+# The 30 teams of today plus the historic ones: for looking games up.
+all_team_venues <- function() {
+  today <- nba_venues()
+  out <- rbind(today, historic_teams())
+  attr(out, "venue_table_version") <- attr(today, "venue_table_version")
+  out
+}
+
 # Games at a team's historic or relocated home arena are home
 # games, not neutral-site games, even though the city differs from
 # the current home city: Golden State in Oakland (to 2018-19), LA
 # Clippers in Los Angeles (to 2023-24), Toronto in Tampa (2020-21,
-# COVID border restrictions). Austin (San Antonio showcase games)
+# COVID border restrictions), New Jersey in East Rutherford (to
+# 2009-10), New Orleans in Oklahoma City (2005-06 and 2006-07, after
+# hurricane Katrina). Austin (San Antonio showcase games)
 # and the Lake Buena Vista bubble stay neutral-site.
 is_historic_home <- function(home_team, arena_city, season) {
   if (is.na(arena_city) || is.na(home_team)) return(FALSE)
   (home_team == "GSW" && arena_city == "Oakland") ||
     (home_team == "LAC" && arena_city == "Los Angeles") ||
+    (home_team == "NJN" && arena_city == "East Rutherford") ||
+    (home_team == "NOP" && arena_city == "Oklahoma City" &&
+     season %in% c("2005-06", "2006-07")) ||
     (home_team == "TOR" && arena_city == "Tampa" &&
      identical(season, "2020-21"))
 }

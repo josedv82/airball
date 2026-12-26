@@ -10,10 +10,11 @@ nba_player_travel(
   team = NULL,
   player = NULL,
   return_home = 20,
-  phase = c("RS", "PO"),
+  phase = c("RS", "PO", "PI", "CF"),
   flight_speed = 550,
   cache_dir = NULL,
-  crosswalk = NULL
+  crosswalk = NULL,
+  travel = NULL
 )
 }
 \arguments{
@@ -29,7 +30,14 @@ season.}
 \item{return_home}{Rest-day gap after which an away-to-away leg is
 modelled via home. Default 20.}
 
-\item{phase}{Season phases to keep: any of "RS", "PO", "PI", "PS".}
+\item{phase}{Season phases to keep: any of "RS", "PO", "PI",
+"CF" (NBA Cup final), "PS", "AS". The default keeps every
+game that counts for rest/travel load, including the Cup
+final (marked "CF", not regular season) and play-in games;
+All-Star weekend and preseason are excluded. Rest and travel
+always count the games in between, whatever you keep: with
+\code{phase = "PO"}, the first playoff game has its days off since
+the last regular-season or play-in game.}
 
 \item{flight_speed}{Assumed cruising speed, mph. Default 550
 everywhere (legacy player travel used 450).}
@@ -37,6 +45,9 @@ everywhere (legacy player travel used 450).}
 \item{cache_dir}{CDN cache directory; see \code{\link[=fetch_nba_schedule_cdn]{fetch_nba_schedule_cdn()}}.}
 
 \item{crosswalk}{Optional ESPN<->NBA game-id crosswalk.}
+
+\item{travel}{Optional result of \code{\link[=nba_travel]{nba_travel()}} for the same seasons and
+all teams you need. Working it out again is the slow part.}
 }
 \value{
 One row per player-game with team travel features and both
@@ -46,5 +57,6 @@ game ids where available.
 Player-level travel: team travel features from \code{\link[=nba_travel]{nba_travel()}} joined
 to player game logs from hoopR (Suggests; the nbastatR replacement
 for player-travel history). \verb{Player Rest} is calendar days off
-between the player's appearances (opener = \code{NA}, no sentinel).
+since his last appearance that season, also for another team
+(opener = \code{NA}, no sentinel). Only games he played in are here.
 }

@@ -16,5 +16,7 @@ One row per team-game with \code{B2B}, \verb{B2B-1st}, \verb{B2B-2nd},
 \description{
 Accepts the result of \code{\link[=nba_travel]{nba_travel()}} (or any frame with Season, Phase,
 Date, Team, Opponent, \code{W/L}, Location) and returns density flags.
-Missing values stay \code{NA}; the legacy \code{"-"} sentinel is gone.
+Missing values stay \code{NA}; the legacy \code{"-"} sentinel is gone. The days
+are counted over the whole season of a team, also from the regular
+season to the Cup final, the play-in and the playoffs.
 }

@@ -301,3 +301,24 @@ test_that("reasons in plain words", {
     c("Left Ankle Sprain", "Illness", "Left Fibula Stress Reaction",
       "Illness", "Surgical recovery", "No reason given", NA))
 })
+
+test_that("report times do not depend on the time zone of the computer", {
+  at <- clock("2026-12-23 23:30:00")
+  attr(at, "tzone") <- NULL  # as in the archive files
+  raw <- data.frame(
+    report_datetime = at, game_date = "2026-12-23",
+    report_matchup = "GSW@LAC", team = "Golden State Warriors",
+    report_player_name = "Butler III, Jimmy", current_status = "Out",
+    reason = "Injury/Illness - Right ACL; Repair / Surgery",
+    person_id = 202710, stringsAsFactors = FALSE)
+  old <- Sys.getenv("TZ", NA)
+  on.exit(if (is.na(old)) Sys.unsetenv("TZ") else Sys.setenv(TZ = old))
+  for (tz in c("UTC", "Asia/Dubai", "America/New_York", "Asia/Kolkata")) {
+    Sys.setenv(TZ = tz)
+    rows <- .injury_shape(raw)
+    expect_equal(as.numeric(rows$at),
+                 as.numeric(clock("2026-12-23 23:30:00")), info = tz)
+    expect_equal(format(.injury_as_utc(rows$at), "%Y-%m-%d %H:%M"),
+                 "2026-12-24 04:30", info = tz)
+  }
+})
