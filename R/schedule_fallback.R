@@ -101,11 +101,12 @@ validate_canonical_schedule <- function(schedule, source = "schedule") {
 }
 
 # ESPN abbreviations -> NBA tricodes used by the venue table.
-# Verified against ESPN's documented team abbreviations; historical
-# codes (SEA, VAN, NJN, ...) are left untouched rather than guessed.
+# Verified against ESPN's documented team abbreviations. NJ (New
+# Jersey, to 2011-12) and SEA (Seattle, to 2007-08) are teams of their
+# own; see historic_teams().
 normalize_espn_tricode <- function(x) {
   map <- c(GS = "GSW", NO = "NOP", NY = "NYK", SA = "SAS",
-           UTAH = "UTA", WSH = "WAS", PHO = "PHX")
+           UTAH = "UTA", WSH = "WAS", PHO = "PHX", NJ = "NJN")
   hit <- x %in% names(map)
   x[hit] <- unname(map[x[hit]])
   x
@@ -213,29 +214,25 @@ apply_known_corrections <- function(out) {
 # The final does not count in the 82-game standings; marking it
 # "regular" inflates both finalists to 83 regular-season games.
 mark_cup_final_and_all_star <- function(out) {
-  nba <- nba_venues()$team_tricode
-  all_star <- !(out$home_team %in% nba) | !(out$away_team %in% nba)
+  teams <- all_team_venues()
+  all_star <- !(out$home_team %in% teams$team_tricode) |
+    !(out$away_team %in% teams$team_tricode)
   out$season_phase[all_star] <- "all_star"
 
-  home_city <- nba_venues()$venue_city[
-    match(out$home_team, nba_venues()$team_tricode)]
-  away_city <- nba_venues()$venue_city[
-    match(out$away_team, nba_venues()$team_tricode)]
+  home_city <- teams$venue_city[match(out$home_team, teams$team_tricode)]
+  away_city <- teams$venue_city[match(out$away_team, teams$team_tricode)]
   utc_date <- as.Date(out$tipoff_utc, tz = "UTC")
-  # Venue-local date: the two semi-finals share a local date in
-  # Las Vegas but straddle UTC midnight, so UTC dates would mark
-  # both as finals.
-  local_date <- utc_date
-  for (i in seq_len(nrow(out))) {
-    hit <- special_venue(out$arena_name[i], out$arena_city[i])
-    if (!is.null(hit)) {
-      local_date[i] <- as.Date(out$tipoff_utc[i], tz = hit$venue_tz)
-    }
-  }
-  month <- as.integer(format(local_date, "%m"))
-  season_key <- paste(out$season, local_date)
+  # US Eastern date for every game: the two semi-finals share it but
+  # straddle UTC midnight, and a mix of local and UTC dates made a
+  # Clippers home game of 11 December 2023 look alone on its date.
+  game_date <- as.Date(out$tipoff_utc, tz = "America/New_York")
+  month <- as.integer(format(game_date, "%m"))
+  season_key <- paste(out$season, game_date)
   games_that_date <- table(season_key)[season_key]
-  neutral_city <- !is.na(out$arena_city) &
+  # A home game in the team's own earlier arena is not neutral.
+  own_arena <- mapply(is_historic_home, out$home_team, out$arena_city,
+                      out$season, USE.NAMES = FALSE)
+  neutral_city <- !is.na(out$arena_city) & !own_arena &
     out$arena_city != home_city & out$arena_city != away_city
   cup_final <- !all_star & out$season >= "2023-24" & month == 12L &
     neutral_city & games_that_date == 1L
@@ -278,9 +275,9 @@ map_hoopr_schedule <- function(raw, crosswalk = NULL) {
     opt(c("status_type_completed", "completed")))
   home_score <- as.integer(opt(c("home_score")))
   away_score <- as.integer(opt(c("away_score")))
-  # Unplayed: NA, never ESPN's 0-0 placeholder. A 0-0 "final" is a
-  # sentinel too, not a score.
-  sentinel <- (!is.na(status) & status == 1L) |
+  # Not finished: NA, never ESPN's 0-0 placeholder nor the score of a
+  # game in progress. A 0-0 "final" is a sentinel too, not a score.
+  sentinel <- (!is.na(status) & status %in% c(1L, 2L)) |
     (!is.na(home_score) & !is.na(away_score) &
      home_score == 0L & away_score == 0L)
   home_score[sentinel] <- NA_integer_

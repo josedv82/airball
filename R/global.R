@@ -4,7 +4,7 @@
 NULL
 
 utils::globalVariables(c("%>%", "Season", "Date", "Team", "Location",
-                         "Opponent", "City", "lat", "long", "Year",
+                         "Opponent", "City", "lat", "long",
                          "Distance", "Acquired", "Relinquished",
                          "capture.output", "group", "Latitude",
                          "Longitude", "d.Latitude", "d.Longitude"))

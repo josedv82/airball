@@ -309,8 +309,10 @@ nba_injury_report <- function(season = NULL, date = NULL, team = NULL,
     suppressWarnings(as.numeric(as.character(raw$person_id)))
   } else rep(NA_real_, nrow(raw))
   rows <- data.frame(
-    at = as.POSIXct(format(raw$report_datetime, "%Y-%m-%d %H:%M:%S"),
-                    tz = "UTC"),
+    # The archive has New York clock times, stored as if they were UTC.
+    # Without tz = "UTC" here they moved by the time zone of the computer.
+    at = as.POSIXct(format(raw$report_datetime, "%Y-%m-%d %H:%M:%S",
+                           tz = "UTC"), tz = "UTC"),
     date = as.Date(raw$game_date), match = raw$report_matchup,
     tri = .injury_tricode(raw$team),
     player = raw$report_player_name, status = raw$current_status,

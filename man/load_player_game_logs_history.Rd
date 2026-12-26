@@ -11,5 +11,5 @@ load_player_game_logs_history(seasons)
 }
 \description{
 Returns one row per player-game with both game ids preserved where
-available. Column mapping is defensive and fails loudly on drift.
+available. \code{season} is a label like \code{"2026-27"}. Column mapping is defensive and fails loudly on drift.
 }

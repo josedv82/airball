@@ -64,7 +64,7 @@ compute_travel_features <- function(games, flight_speed = 550,
       is.na(games$away_score)
     if (any(ghost)) games <- games[!ghost, ]
   }
-  venues <- nba_venues()
+  venues <- all_team_venues()
   venue_of <- function(tricode) venues[match(tricode, venues$team_tricode), ]
 
   resolve_venue <- function(g) {

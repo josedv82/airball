@@ -87,10 +87,17 @@ apply_game_id_crosswalk <- function(schedule, crosswalk) {
   schedule
 }
 
+# The logs name New Orleans by the code of the time (NOH, NOK); the
+# schedule has NOP for every season.
+normalize_log_tricode <- function(x) {
+  x[x %in% c("NOH", "NOK")] <- "NOP"
+  x
+}
+
 #' Player game logs from hoopR (nbastatR::game_logs replacement)
 #'
 #' Returns one row per player-game with both game ids preserved where
-#' available. Column mapping is defensive and fails loudly on drift.
+#' available. `season` is a label like `"2026-27"`. Column mapping is defensive and fails loudly on drift.
 #' @param seasons Season start years.
 #' @export
 load_player_game_logs_history <- function(seasons) {
@@ -102,11 +109,11 @@ load_player_game_logs_history <- function(seasons) {
   out <- data.frame(
     game_id_nba = as.character(pick_col(raw, c("game_id", "GAME_ID"))),
     game_id_espn = NA_character_,
-    season = as.character(pick_col(raw, c("season", "season_year"),
-                                   required = FALSE)),
+    season = season_label_from_end_year(
+      pick_col(raw, c("season", "season_year"), required = FALSE)),
     game_date = as.Date(pick_col(raw, c("game_date", "GAME_DATE"))),
-    team = as.character(pick_col(raw, c("team_abbreviation",
-                                        "TEAM_ABBREVIATION"))),
+    team = normalize_log_tricode(as.character(
+      pick_col(raw, c("team_abbreviation", "TEAM_ABBREVIATION")))),
     player_id = as.character(pick_col(raw, c("player_id", "PLAYER_ID",
                                              "athlete_id"),
                                       required = FALSE)),

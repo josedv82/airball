@@ -31,7 +31,10 @@ modelled via home. Default 20.}
 "CF" (NBA Cup final), "PS", "AS". The default keeps every
 game that counts for rest/travel load, including the Cup
 final (marked "CF", not regular season) and play-in games;
-All-Star weekend and preseason are excluded.}
+All-Star weekend and preseason are excluded. Rest and travel
+always count the games in between, whatever you keep: with
+\code{phase = "PO"}, the first playoff game has its days off since
+the last regular-season or play-in game.}
 
 \item{flight_speed}{Assumed cruising speed, mph. Default 550
 everywhere (legacy player travel used 450).}

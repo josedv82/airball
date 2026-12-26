@@ -1,3 +1,40 @@
+# airball 2.1.1
+
+Fixes from a check of every function and every season since 2002-03.
+
+* `nba_player_travel()` works again with the default data source. The
+  schedule has ESPN game ids and the player logs have NBA ids, so no
+  game matched and it stopped with "Player logs did not join". Games
+  without an id in common are now matched by date and team. The result
+  has both ids.
+* `Player Rest` counts from his last game, also when it was for another
+  team or in another phase, and by player id, because names repeat.
+  `season` is a label such as "2026-27". With the new argument `travel`
+  you can pass a result of `nba_travel()` you already have, which saves
+  most of the time.
+* The Clippers' home game against Portland on 11 December 2023 was marked
+  as the NBA Cup final. It is a regular-season game.
+* `nba_travel()`: `phase` only chooses the rows you get. Before, the
+  games you left out were also left out of the rest and the travel: with
+  `phase = "RS"` the rest after the Cup final was too long, and with
+  `phase = "PO"` the first playoff game had no rest at all.
+* `nba_density()` counts across the regular season, the Cup final, the
+  play-in and the playoffs.
+* Seasons before 2012-13 have the New Jersey Nets and the Seattle
+  SuperSonics. Their games were left out before, and with them the rest
+  and the travel of their opponents were wrong.
+* Injury reports: `ReportTime` no longer depends on the time zone of the
+  computer. Outside UTC it was off by the difference, and the newest PDF
+  of the NBA could be skipped.
+* A game in progress has no score and no result yet.
+* `nba_travel_plot()`: `season` is the year the season starts, as in the
+  other functions (2026 is 2026-27; before, it gave 2025-26). `team` also
+  takes codes. `path_color`, `path_size` and `path_curvature` work. If
+  there is nothing to draw, or the `maps` package is missing, the error
+  says so.
+* `Notes` in `nba_injuries()` has a colon: "Out: Injury/Illness - Left
+  Thumb Sprain".
+
 # airball 2.1.0
 
 * New `nba_injury_report()`: who is out, game by game, from the last

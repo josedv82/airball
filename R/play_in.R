@@ -74,7 +74,7 @@ parse_espn_play_in <- function(parsed, season_label) {
                                e$status$type$completed)
     score <- function(c) {
       s <- suppressWarnings(as.integer(c$score %or% NA))
-      if (isTRUE(status == 1L) || isTRUE(s == 0L)) NA_integer_ else s
+      if (status %in% 1:2 || isTRUE(s == 0L)) NA_integer_ else s
     }
     data.frame(
       game_id_nba = NA_character_,
